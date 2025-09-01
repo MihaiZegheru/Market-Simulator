@@ -4,7 +4,9 @@
 #include <deque>
 #include <inttypes.h>
 #include <map>
+#include <ostream>
 #include <vector>
+#include <gtest/gtest.h>
 
 enum class kSide;
 struct Order;
@@ -39,6 +41,14 @@ struct Trade {
                quantity == other.quantity;
     }
 };
+
+inline std::ostream& operator<<(std::ostream& os, const Trade& trade) {
+    os << "Trade(buy_order_id=" << trade.buy_order_id
+       << ", sell_order_id=" << trade.sell_order_id
+       << ", price=" << trade.price
+       << ", quantity=" << trade.quantity << ")";
+    return os;
+}
 
 class MatchingEngine {
 public:

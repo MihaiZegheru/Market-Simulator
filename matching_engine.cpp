@@ -27,8 +27,8 @@ void MatchingEngine::AddOrder(const Order& new_order) {
                 .price=resting.price,
                 .quantity=traded_qty});
             trades_[resting.id].push_back(Trade{
-                .buy_order_id=resting.id,
-                .sell_order_id=order.id,
+                .buy_order_id=order.id,
+                .sell_order_id=resting.id,
                 .price=resting.price,
                 .quantity=traded_qty});
 
@@ -68,8 +68,8 @@ void MatchingEngine::AddOrder(const Order& new_order) {
                 .price=resting.price,
                 .quantity=traded_qty});
             trades_[resting.id].push_back(Trade{
-                .buy_order_id=order.id,
-                .sell_order_id=resting.id,
+                .buy_order_id=resting.id,
+                .sell_order_id=order.id,
                 .price=resting.price,
                 .quantity=traded_qty});
 
