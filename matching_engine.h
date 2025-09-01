@@ -6,9 +6,16 @@
 #include <map>
 #include <vector>
 
+enum class kSide;
+struct Order;
+
 using OrderQueue = std::deque<Order>;
 
-enum class kSide { BUY, SELL };
+enum class kSide {
+    UNDEFINED = 0,
+    BUY = 1,
+    SELL = 2,
+};
 
 struct Order {
     double price;
