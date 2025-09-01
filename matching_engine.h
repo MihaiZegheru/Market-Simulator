@@ -31,6 +31,13 @@ struct Trade {
     uint64_t sell_order_id;
     double price;
     uint32_t quantity;
+
+    bool operator ==(const Trade& other) const {
+        return buy_order_id == other.buy_order_id &&
+               sell_order_id == other.sell_order_id &&
+               price == other.price &&
+               quantity == other.quantity;
+    }
 };
 
 class MatchingEngine {
@@ -40,15 +47,22 @@ public:
     // TODO(b/0001): Call AddOrder with a callback to return trades.
 
     // Returns a list of trades executed as a result of adding the order.
-    std::vector<Trade> AddOrder(const Order& order);
+    void AddOrder(const Order& new_order);
 
     // Cancel an existing order by its ID.
     // Returns true if the order was found and canceled, false otherwise.
     bool CancelOrder(uint64_t order_id);
 
-    // Match orders in the order book.
-    // Returns true if any trades were executed, false otherwise.
-    bool MatchOrders();
+    // Modify an existing order by its ID.
+    // Returns true if the order was found and modified, false otherwise.
+    //
+    // new_order should have the same ID as the existing order. This function
+    // does not create a new order; it modifies the existing one.
+    bool ModifyOrder(const Order& new_order);
+
+    // Getter method for retrieving trades associated to an order.
+    // Returns an empty vector if order could not be found.
+    std::vector<Trade> GetTradesFor(uint64_t order_it); 
 
 private:
     // Store a reference to an order in the order book.
@@ -61,7 +75,6 @@ private:
 private:
     // Order books: bids.
     std::map<double, OrderQueue, std::greater<double>> bids_;
-    
     // Order books: asks.
     std::map<double, OrderQueue, std::less<double>> asks_;
 
@@ -69,7 +82,8 @@ private:
 
     // Map of order ID to its reference in the order book.
     std::map<uint64_t, OrderRef> orders_;
-
+    // Map of order ID to all the belonging trades.
+    std::map<uint64_t, std::vector<Trade>> trades_;
     uint64_t timestamp_;
 };
 
