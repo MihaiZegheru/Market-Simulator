@@ -11,6 +11,8 @@ struct Order;
 
 using OrderQueue = std::deque<Order>;
 
+// TODO(b/0003): Consider turning to bool for memory efficiency and checks.
+
 enum class kSide {
     UNDEFINED = 0,
     BUY = 1,
@@ -42,15 +44,32 @@ public:
 
     // Cancel an existing order by its ID.
     // Returns true if the order was found and canceled, false otherwise.
-    bool CancelOrder(int orderId);
+    bool CancelOrder(uint64_t order_id);
 
     // Match orders in the order book.
     // Returns true if any trades were executed, false otherwise.
     bool MatchOrders();
 
 private:
+    // Store a reference to an order in the order book.
+    // Used for efficient addressing.
+    struct OrderRef {
+        std::deque<Order>::iterator it;
+        kSide side;
+    };
+
+private:
+    // Order books: bids.
     std::map<double, OrderQueue, std::greater<double>> bids_;
+    
+    // Order books: asks.
     std::map<double, OrderQueue, std::less<double>> asks_;
+
+    // TODO(b/0004): Consider using unordered_map for orders_.
+
+    // Map of order ID to its reference in the order book.
+    std::map<uint64_t, OrderRef> orders_;
+
     uint64_t timestamp_;
 };
 
