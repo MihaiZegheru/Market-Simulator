@@ -10,14 +10,12 @@
 
 #include "common.h"
 
-void error(const char *msg)
-{
+void error(const char *msg) {
     perror(msg);
     exit(0);
 }
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     int sockfd, portno, n;
     struct sockaddr_in serv_addr;
     struct hostent *server;
@@ -46,7 +44,15 @@ int main(int argc, char *argv[])
     serv_addr.sin_port = htons(portno);
     if (connect(sockfd,(struct sockaddr *) &serv_addr,sizeof(serv_addr)) < 0) {
         error("ERROR connecting");
-    } 
+    }
+
+    int udpfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (udpfd < 0) {
+        error("ERROR opening UDP socket");
+    }
+    if (connect(udpfd,(struct sockaddr *) &serv_addr,sizeof(serv_addr)) < 0) {
+        error("ERROR connecting UDP socket");
+    }
 
     while (true) {
         printf("Please enter the message: ");
@@ -61,6 +67,14 @@ int main(int argc, char *argv[])
         len = recv_all(sockfd,buffer);
         if (len < 0) error("ERROR reading from socket");
         printf("%s\n",buffer);
+
+        printf("Please enter the UDP message: ");
+        memset(buffer, 0, 256);
+        fgets(buffer,255,stdin);
+        len = send_all(udpfd, buffer, strlen(buffer));
+        if (len < 0) {
+            error("ERROR writing to UDP socket");
+        }
     }
 
     close(sockfd);

@@ -45,7 +45,13 @@ int main(int argc, char *argv[]) {
         error("ERROR on binding");
     } 
 
-    listen(listenfd, 5);
+    int udpfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (udpfd < 0) {
+        error("ERROR opening UDP socket");
+    }
+    if (bind(udpfd, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) < 0) {
+        error("ERROR on binding UDP socket");
+    }
 
     int epollfd = epoll_create1(0);
     if (epollfd == -1) {
@@ -59,6 +65,14 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
+    ev.events = EPOLLIN;
+    ev.data.fd = udpfd;
+    if (epoll_ctl(epollfd, EPOLL_CTL_ADD, udpfd, &ev) == -1) {
+        perror("epoll_ctl: udp_sock");
+        exit(EXIT_FAILURE);
+    }
+
+    listen(listenfd, 5);
     while (true) {
         int nfds = epoll_wait(epollfd, events, MAX_EVENTS, -1);
         if (nfds == -1) {
@@ -74,10 +88,32 @@ int main(int argc, char *argv[]) {
                     continue;
                 }
                 printf("New connection accepted, fd: %d\n", newsockfd);
+
+                // TODO(b/0006): Disable nagle.
+
                 ev.events = EPOLLIN | EPOLLET;
                 ev.data.fd = newsockfd;
                 if (epoll_ctl(epollfd, EPOLL_CTL_ADD, newsockfd, &ev) == -1) {
                     error("epoll_ctl: conn_sock");
+                }
+            } else if (events[i].data.fd == udpfd) {
+                struct sockaddr_in src_addr;
+                socklen_t addrlen = sizeof(src_addr);
+                memset(&src_addr, 0, sizeof(src_addr));
+                int len = recvfrom(udpfd, buffer, sizeof(buffer)-1, 0,
+                                   (struct sockaddr *)&src_addr, &addrlen);
+                if (len < 0) {
+                    perror("recvfrom");
+                    continue;
+                }
+                buffer[len] = '\0';
+                printf("Received UDP message: %s\n", buffer);
+
+                const char *response = "UDP message received";
+                len = sendto(udpfd, response, strlen(response), 0,
+                             (struct sockaddr *)&src_addr, addrlen);
+                if (len < 0) {
+                    perror("sendto");
                 }
             } else {
                 memset(buffer, 0, 256);
