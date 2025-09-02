@@ -1,0 +1,9 @@
+#ifndef COMMMON_H__
+#define COMMMON_H__
+
+#include <unistd.h>
+
+int recv_all(int sockfd, const void *buf);
+int send_all(int sockfd, const void *buf, size_t len);
+
+#endif // COMMMON_H__

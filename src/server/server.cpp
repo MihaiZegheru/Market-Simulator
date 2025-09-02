@@ -8,6 +8,8 @@
 #include <sys/types.h> 
 #include <sys/socket.h>
 
+#include "common.h"
+
 #define MAX_EVENTS 10
 
 struct epoll_event ev, events[MAX_EVENTS];
@@ -79,7 +81,7 @@ int main(int argc, char *argv[]) {
                 }
             } else {
                 memset(buffer, 0, 256);
-                int len = read(events[i].data.fd, buffer, 255);
+                int len = recv_all(events[i].data.fd, buffer);
                 if (len <= 0) {
                     if (len == 0) {
                         close(events[i].data.fd);
@@ -91,7 +93,7 @@ int main(int argc, char *argv[]) {
                     }
                 } else {
                     printf("Here is the message: %s\n",buffer);
-                    len = write(events[i].data.fd,"I got your message",18);
+                    len = send_all(events[i].data.fd,"I got your message",18);
                     if (len < 0) error("ERROR writing to socket");
                 }
             }

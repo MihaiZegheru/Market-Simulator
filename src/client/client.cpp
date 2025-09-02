@@ -8,6 +8,8 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 
+#include "common.h"
+
 void error(const char *msg)
 {
     perror(msg);
@@ -50,13 +52,13 @@ int main(int argc, char *argv[])
         printf("Please enter the message: ");
         memset(buffer, 0, 256);
         fgets(buffer,255,stdin);
-        int len = write(sockfd,buffer,strlen(buffer));
+        int len = send_all(sockfd,buffer, strlen(buffer));
         if (len < 0) {
             error("ERROR writing to socket");
         }
         memset(buffer, 0, 256);
 
-        len = read(sockfd,buffer,255);
+        len = recv_all(sockfd,buffer);
         if (len < 0) error("ERROR reading from socket");
         printf("%s\n",buffer);
     }
