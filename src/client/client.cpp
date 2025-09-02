@@ -1,3 +1,4 @@
+#include <iostream>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -54,27 +55,43 @@ int main(int argc, char *argv[]) {
         error("ERROR connecting UDP socket");
     }
 
+    NetworkAddOrder addOrder = {
+        .price = 100.5,
+        .id = 1,
+        .quantity = 10,
+        .side = true
+    };
+    int op, msg_len;
     while (true) {
-        printf("Please enter the message: ");
+        printf("Please enter the operation: ");
+        std::cin >> op;
         memset(buffer, 0, 256);
-        fgets(buffer,255,stdin);
-        int len = send_all(sockfd,buffer, strlen(buffer));
+        if (op == 0) {
+            buffer[0] = 0;
+            memcpy(buffer + 1, &addOrder, sizeof(addOrder));
+            msg_len = sizeof(addOrder) + 1;
+        } else {
+            std::cout << "Unknown operation" << std::endl;
+            continue;
+        }
+
+        int len = send_all(sockfd, &buffer, msg_len);
         if (len < 0) {
             error("ERROR writing to socket");
         }
-        memset(buffer, 0, 256);
 
+        memset(buffer, 0, 256);
         len = recv_all(sockfd,buffer);
         if (len < 0) error("ERROR reading from socket");
         printf("%s\n",buffer);
 
-        printf("Please enter the UDP message: ");
-        memset(buffer, 0, 256);
-        fgets(buffer,255,stdin);
-        len = send_all(udpfd, buffer, strlen(buffer));
-        if (len < 0) {
-            error("ERROR writing to UDP socket");
-        }
+        // printf("Please enter the UDP message: ");
+        // memset(buffer, 0, 256);
+        // fgets(buffer,255,stdin);
+        // len = send_all(udpfd, buffer, strlen(buffer));
+        // if (len < 0) {
+        //     error("ERROR writing to UDP socket");
+        // }
     }
 
     close(sockfd);

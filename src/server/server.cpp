@@ -1,3 +1,4 @@
+#include <iostream>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,11 +10,14 @@
 #include <sys/socket.h>
 
 #include "common.h"
+#include "matching_engine.h"
 
 #define MAX_EVENTS 10
 
 struct epoll_event ev, events[MAX_EVENTS];
 char buffer[256];
+
+MatchingEngine engine;
 
 void error(const char *msg) {
     perror(msg);
@@ -128,6 +132,20 @@ int main(int argc, char *argv[]) {
                         error("epoll_ctl: conn_sock");
                     }
                 } else {
+                    NetworkAddOrder addOrder;
+                    if (buffer[0] == 0) {
+                        memcpy(&addOrder, buffer + 1, sizeof(addOrder));
+                        Order order = {
+                            .price = addOrder.price,
+                            .id = addOrder.id,
+                            .quantity = addOrder.quantity,
+                            .side = addOrder.side ? kSide::BUY : kSide::SELL
+                        };
+                        engine.AddOrder(order);
+                        std::cout << "Added order: " << order << std::endl;
+                    } else {
+                        printf("Unknown operation code: %d\n", buffer[0]);
+                    }
                     printf("Here is the message: %s\n",buffer);
                     len = send_all(events[i].data.fd,"I got your message",18);
                     if (len < 0) error("ERROR writing to socket");

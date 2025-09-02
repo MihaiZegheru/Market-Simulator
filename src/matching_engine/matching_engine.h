@@ -27,6 +27,15 @@ struct Order {
     kSide side;
 };
 
+inline std::ostream& operator<<(std::ostream& os, const Order& order) {
+    os << "Order(price=" << order.price
+       << ", id=" << order.id
+       << ", quantity=" << order.quantity
+       << ", side=" << (order.side == kSide::BUY ? "BUY" :
+                       order.side == kSide::SELL ? "SELL" : "UNDEFINED") << ")";
+    return os;
+}
+
 struct Trade {
     uint64_t buy_order_id;
     uint64_t sell_order_id;

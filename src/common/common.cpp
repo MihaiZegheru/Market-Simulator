@@ -10,6 +10,9 @@ int recv_all(int sockfd, const void *buf) {
     size_t bytes_received = 0;
     uint8_t message_len;
 
+    // TODO(b/0007): Optimise and add operation type and message size in the
+    // same uint8_t.
+
     size_t bytes_left = sizeof(message_len);
     while (bytes_left) {
         res = recv(sockfd, (void *)(&message_len + bytes_received), bytes_left, 0);
