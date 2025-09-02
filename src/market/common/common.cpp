@@ -19,6 +19,9 @@ int recv_all(int sockfd, const void *buf) {
         if (res < 0) {
             return -1;
         }
+        if (res == 0) {
+            return 0;
+        }
         bytes_received += res;
         bytes_left -= res;
     }

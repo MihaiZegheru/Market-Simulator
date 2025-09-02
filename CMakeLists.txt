@@ -3,37 +3,47 @@ project(Market-Simulator)
 
 set(CMAKE_CXX_STANDARD 20)
 
-set(SRC_DIR ${CMAKE_SOURCE_DIR}/src)
-set(MATCHING_ENGINE_DIR ${SRC_DIR}/matching_engine)
 set(TOOLS_DIR ${CMAKE_SOURCE_DIR}/tools)
-set(SERVER_DIR ${SRC_DIR}/server)
-set(CLIENT_DIR ${SRC_DIR}/client)
-set(COMMON_DIR ${SRC_DIR}/common)
+set(SRC_DIR ${CMAKE_SOURCE_DIR}/src)
+
+set(ENTRY_POINTS_DIR ${SRC_DIR}/entry_points)
+
+set(MARKET_DIR ${SRC_DIR}/market)
+set(MARKET_MATCHING_ENGINE_DIR ${MARKET_DIR}/matching_engine)
+set(MARKET_SERVER_DIR ${MARKET_DIR}/server)
+set(MARKET_CLIENT_DIR ${MARKET_DIR}/client)
+set(MARKET_COMMON_DIR ${MARKET_DIR}/common)
 
 include_directories(
-    ${COMMON_DIR}
-    ${MATCHING_ENGINE_DIR}
+    ${MARKET_MATCHING_ENGINE_DIR}
+    ${MARKET_SERVER_DIR}
+    ${MARKET_CLIENT_DIR}
+    ${MARKET_COMMON_DIR}
 )
 
+
+# TODO(b/0010): Move the server main to entry_points.
+
 # Create server exe
-add_executable(market
-    ${SERVER_DIR}/server.cpp
-    ${COMMON_DIR}/common.cpp
-    ${MATCHING_ENGINE_DIR}/matching_engine.cpp
+add_executable(market_server
+    ${MARKET_SERVER_DIR}/server.cpp
+    ${MARKET_COMMON_DIR}/common.cpp
+    ${MARKET_MATCHING_ENGINE_DIR}/matching_engine.cpp
 )
 
 # Create client exe
-add_executable(client
-    ${CLIENT_DIR}/client.cpp
-    ${COMMON_DIR}/common.cpp
+add_executable(market_client
+    ${ENTRY_POINTS_DIR}/client.cpp
+    ${MARKET_CLIENT_DIR}/market_client.cpp
+    ${MARKET_COMMON_DIR}/common.cpp
 )
 
 enable_testing()
 find_package(GTest REQUIRED)
 
 add_executable(unit_tests
-    ${MATCHING_ENGINE_DIR}/matching_engine_test.cpp
-    ${MATCHING_ENGINE_DIR}/matching_engine.cpp
+    ${MARKET_MATCHING_ENGINE_DIR}/matching_engine_test.cpp
+    ${MARKET_MATCHING_ENGINE_DIR}/matching_engine.cpp
 )
 
 target_link_libraries(unit_tests

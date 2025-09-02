@@ -1,0 +1,81 @@
+#include "market_client.h"
+
+#include <iostream>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+
+#include <netdb.h> 
+#include <netinet/in.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+
+#include "common.h"
+#include "structures.h"
+
+char send_buffer[sizeof(Order) + 1];
+
+void error(const char *msg) {
+    perror(msg);
+    exit(0);
+}
+
+void MarketClient::Connect(const char* address, int port) {
+    struct sockaddr_in serv_addr;
+    struct hostent *server;
+    int retries = 5;
+    int delay = 1;
+
+    for (int attempt = 1; attempt <= retries; ++attempt) {
+        tcp_sockfd_ = socket(AF_INET, SOCK_STREAM, 0);
+        if (tcp_sockfd_ < 0) {
+            error("ERROR opening socket");
+        }
+
+        server = gethostbyname(address);
+        if (server == NULL) {
+            fprintf(stderr, "ERROR, no such host\n");
+            exit(0);
+        }
+
+        memset((char*)&serv_addr, 0, sizeof(serv_addr));
+        serv_addr.sin_family = AF_INET;
+        memcpy((char*)server->h_addr, (char*)&serv_addr.sin_addr.s_addr, server->h_length);
+        serv_addr.sin_port = htons(port);
+
+        if (connect(tcp_sockfd_, (struct sockaddr*)&serv_addr, sizeof(serv_addr)) == 0) {
+            std::cout << "Connected to server on attempt " << attempt << std::endl;
+            return;
+        }
+
+        std::cerr << "Connection attempt " << attempt << " failed. Retrying in " << delay << " seconds..." << std::endl;
+        close(tcp_sockfd_);
+        sleep(delay);
+    }
+    error("ERROR connecting after multiple attempts");
+}
+
+void MarketClient::Disconnect() {
+    close(tcp_sockfd_);
+}
+
+void MarketClient::SendOrder(const Order& order) {
+
+    // TODO(b/0009): Add these constants somewhere.
+
+    send_buffer[0] = 0;
+    memcpy(send_buffer + 1, &order, sizeof(order));
+    int len = send_all(tcp_sockfd_, send_buffer, sizeof(send_buffer));
+    if (len < 0) {
+        error("ERROR writing to socket");
+    }
+
+    // TODO(b/0009): Handle server response accordingly for failure or success.
+
+    memset(send_buffer, 0, sizeof(send_buffer));
+    len = recv_all(tcp_sockfd_, send_buffer);
+    if (len < 0) {
+        error("ERROR reading from socket");
+    }
+    std::cout << "Server response: " << send_buffer << std::endl;
+}

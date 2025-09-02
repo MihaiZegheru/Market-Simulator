@@ -123,14 +123,16 @@ int main(int argc, char *argv[]) {
             } else {
                 memset(buffer, 0, 256);
                 int len = recv_all(events[i].data.fd, buffer);
+                std::cout << "Received data on fd " << events[i].data.fd << ": " << buffer << std::endl;
                 if (len <= 0) {
+                    std::cout << "Closing connection on fd: " << events[i].data.fd << std::endl;
+                    if (epoll_ctl(epollfd, EPOLL_CTL_DEL, events[i].data.fd, NULL) == -1) {
+                        error("epoll_ctl: conn_sock");
+                    }
                     if (len == 0) {
                         close(events[i].data.fd);
                     } else {
                         perror("read");
-                    }
-                    if (epoll_ctl(epollfd, EPOLL_CTL_DEL, events[i].data.fd, NULL) == -1) {
-                        error("epoll_ctl: conn_sock");
                     }
                 } else {
                     Order order;
