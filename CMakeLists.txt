@@ -3,18 +3,21 @@ project(Market-Simulator)
 
 set(CMAKE_CXX_STANDARD 20)
 
+set(SRC_DIR ${CMAKE_SOURCE_DIR}/src)
+set(MATCHING_ENGINE_DIR ${SRC_DIR}/matching_engine)
+set(TOOLS_DIR ${CMAKE_SOURCE_DIR}/tools)
+
 add_executable(marketsim
-    main.cpp
-    matching_engine.cpp
+    ${SRC_DIR}/main.cpp
+    ${MATCHING_ENGINE_DIR}/matching_engine.cpp
 )
 
 enable_testing()
 find_package(GTest REQUIRED)
 
-# Unit tests
 add_executable(unit_tests
-    matching_engine_test.cpp
-    matching_engine.cpp
+    ${MATCHING_ENGINE_DIR}/matching_engine_test.cpp
+    ${MATCHING_ENGINE_DIR}/matching_engine.cpp
 )
 
 target_link_libraries(unit_tests

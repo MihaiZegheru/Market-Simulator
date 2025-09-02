@@ -6,7 +6,6 @@
 #include <map>
 #include <ostream>
 #include <vector>
-#include <gtest/gtest.h>
 
 enum class kSide;
 struct Order;
