@@ -10,6 +10,7 @@
 #include <sys/socket.h>
 
 #include "common.h"
+#include "structures.h"
 
 void error(const char *msg) {
     perror(msg);
@@ -55,11 +56,11 @@ int main(int argc, char *argv[]) {
         error("ERROR connecting UDP socket");
     }
 
-    NetworkAddOrder addOrder = {
+    Order addOrder = {
         .price = 100.5,
         .id = 1,
         .quantity = 10,
-        .side = true
+        .side = kSideSell
     };
     int op, msg_len;
     while (true) {

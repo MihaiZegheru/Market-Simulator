@@ -12,7 +12,7 @@ void MatchingEngine::AddOrder(const Order& new_order) {
     }
     auto& trades = trades_[new_order.id];
 
-    if (order.side == kSide::BUY) {
+    if (order.side == kSideBuy) {
         while (!asks_.empty() &&
                asks_.begin()->first <= order.price &&
                order.quantity) {
@@ -51,7 +51,7 @@ void MatchingEngine::AddOrder(const Order& new_order) {
             auto& queue = bids_[order.price];
             queue.push_back(order);
             orders_.insert({order.id, OrderRef{.it=--queue.end(),
-                                               .side=kSide::BUY}});
+                                               .side=kSideBuy}});
         }
     } else {
         while (!bids_.empty() &&
@@ -90,7 +90,7 @@ void MatchingEngine::AddOrder(const Order& new_order) {
             auto& queue = asks_[order.price];
             queue.push_back(order);
             orders_.insert({order.id, OrderRef{.it=--queue.end(),
-                                               .side=kSide::SELL}});
+                                               .side=kSideSell}});
         }
     }
 }
@@ -105,13 +105,13 @@ bool MatchingEngine::CancelOrder(uint64_t order_id) {
 
     auto ref = it->second;
     double price = ref.it->price;
-    if (ref.side == kSide::BUY) {
+    if (ref.side == kSideBuy) {
         auto& queue = bids_[price];
         queue.erase(ref.it);
         if (queue.empty()) {
             bids_.erase(price);
         }
-    } else if (ref.side == kSide::SELL) {
+    } else {
         auto& queue = asks_[price];
         queue.erase(ref.it);
         if (queue.empty()) {

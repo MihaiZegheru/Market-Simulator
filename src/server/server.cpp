@@ -11,6 +11,7 @@
 
 #include "common.h"
 #include "matching_engine.h"
+#include "structures.h"
 
 #define MAX_EVENTS 10
 
@@ -132,15 +133,9 @@ int main(int argc, char *argv[]) {
                         error("epoll_ctl: conn_sock");
                     }
                 } else {
-                    NetworkAddOrder addOrder;
+                    Order order;
                     if (buffer[0] == 0) {
-                        memcpy(&addOrder, buffer + 1, sizeof(addOrder));
-                        Order order = {
-                            .price = addOrder.price,
-                            .id = addOrder.id,
-                            .quantity = addOrder.quantity,
-                            .side = addOrder.side ? kSide::BUY : kSide::SELL
-                        };
+                        memcpy(&order, buffer + 1, sizeof(order));
                         engine.AddOrder(order);
                         std::cout << "Added order: " << order << std::endl;
                     } else {

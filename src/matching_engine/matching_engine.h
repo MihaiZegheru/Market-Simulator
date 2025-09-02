@@ -7,56 +7,9 @@
 #include <ostream>
 #include <vector>
 
-enum class kSide;
-struct Order;
+#include "structures.h"
 
 using OrderQueue = std::deque<Order>;
-
-// TODO(b/0003): Consider turning to bool for memory efficiency and checks.
-
-enum class kSide {
-    UNDEFINED = 0,
-    BUY = 1,
-    SELL = 2,
-};
-
-struct Order {
-    double price;
-    uint64_t id;
-    uint32_t quantity;
-    kSide side;
-};
-
-inline std::ostream& operator<<(std::ostream& os, const Order& order) {
-    os << "Order(price=" << order.price
-       << ", id=" << order.id
-       << ", quantity=" << order.quantity
-       << ", side=" << (order.side == kSide::BUY ? "BUY" :
-                       order.side == kSide::SELL ? "SELL" : "UNDEFINED") << ")";
-    return os;
-}
-
-struct Trade {
-    uint64_t buy_order_id;
-    uint64_t sell_order_id;
-    double price;
-    uint32_t quantity;
-
-    bool operator ==(const Trade& other) const {
-        return buy_order_id == other.buy_order_id &&
-               sell_order_id == other.sell_order_id &&
-               price == other.price &&
-               quantity == other.quantity;
-    }
-};
-
-inline std::ostream& operator<<(std::ostream& os, const Trade& trade) {
-    os << "Trade(buy_order_id=" << trade.buy_order_id
-       << ", sell_order_id=" << trade.sell_order_id
-       << ", price=" << trade.price
-       << ", quantity=" << trade.quantity << ")";
-    return os;
-}
 
 class MatchingEngine {
 public:
@@ -87,7 +40,7 @@ private:
     // Used for efficient addressing.
     struct OrderRef {
         std::deque<Order>::iterator it;
-        kSide side;
+        bool side;
     };
 
 private:

@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include "structures.h"
+
 // Test case for AddOrder
 struct TradeTestCase {
     Order buy_order;
@@ -12,18 +14,18 @@ struct TradeTestCase {
 std::vector<TradeTestCase> GetTradeTestCases() {
     return {
         TradeTestCase{
-            Order{.price = 100., .id = 1, .quantity = 1, .side = kSide::BUY},
-            Order{.price = 99., .id = 2, .quantity = 1, .side = kSide::SELL},
+            Order{.price = 100., .id = 1, .quantity = 1, .side = kSideBuy},
+            Order{.price = 99., .id = 2, .quantity = 1, .side = kSideSell},
             {Trade{.buy_order_id = 1, .sell_order_id = 2, .price = 100., .quantity = 1}}
         },
         TradeTestCase{
-            Order{.price = 101., .id = 1, .quantity = 2, .side = kSide::BUY},
-            Order{.price = 101., .id = 2, .quantity = 1, .side = kSide::SELL},
+            Order{.price = 101., .id = 1, .quantity = 2, .side = kSideBuy},
+            Order{.price = 101., .id = 2, .quantity = 1, .side = kSideSell},
             {Trade{.buy_order_id = 1, .sell_order_id = 2, .price = 101., .quantity = 1}}
         },
         TradeTestCase{
-            Order{.price = 102., .id = 1, .quantity = 3, .side = kSide::BUY},
-            Order{.price = 101., .id = 2, .quantity = 2, .side = kSide::SELL},
+            Order{.price = 102., .id = 1, .quantity = 3, .side = kSideBuy},
+            Order{.price = 101., .id = 2, .quantity = 2, .side = kSideSell},
             {Trade{.buy_order_id = 1, .sell_order_id = 2, .price = 102., .quantity = 2}}
         }
     };
@@ -66,12 +68,12 @@ struct CancelOrderTestCase {
 std::vector<CancelOrderTestCase> GetCancelOrderTestCases() {
     return {
         CancelOrderTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{101., 2, 1, kSide::SELL}},
+            {Order{100., 1, 1, kSideBuy}, Order{101., 2, 1, kSideSell}},
             1,
             true
         },
         CancelOrderTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{101., 2, 1, kSide::SELL}},
+            {Order{100., 1, 1, kSideBuy}, Order{101., 2, 1, kSideSell}},
             3,
             false
         }
@@ -114,20 +116,20 @@ struct ModifyOrderTestCase {
 std::vector<ModifyOrderTestCase> GetModifyOrderTestCases() {
     return {
         ModifyOrderTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{101., 2, 1, kSide::SELL}},
-            Order{102., 1, 2, kSide::BUY},
+            {Order{100., 1, 1, kSideBuy}, Order{101., 2, 1, kSideSell}},
+            Order{102., 1, 2, kSideBuy},
             true,
             {Trade{1, 2, 101., 1}}
         },
         ModifyOrderTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{102., 2, 1, kSide::SELL}},
-            Order{101., 1, 1, kSide::BUY},
+            {Order{100., 1, 1, kSideBuy}, Order{102., 2, 1, kSideSell}},
+            Order{101., 1, 1, kSideBuy},
             true,
             {}
         },
         ModifyOrderTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{101., 2, 1, kSide::SELL}},
-            Order{103., 3, 2, kSide::BUY},
+            {Order{100., 1, 1, kSideBuy}, Order{101., 2, 1, kSideSell}},
+            Order{103., 3, 2, kSideBuy},
             false,
             {}
         }
@@ -173,17 +175,17 @@ struct GetTradesForTestCase {
 std::vector<GetTradesForTestCase> GetGetTradesForTestCases() {
     return {
         GetTradesForTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{99., 2, 1, kSide::SELL}},
+            {Order{100., 1, 1, kSideBuy}, Order{99., 2, 1, kSideSell}},
             1,
             {Trade{1, 2, 100., 1}}
         },
         GetTradesForTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{99., 2, 1, kSide::SELL}},
+            {Order{100., 1, 1, kSideBuy}, Order{99., 2, 1, kSideSell}},
             2,
             {Trade{1, 2, 100., 1}}
         },
         GetTradesForTestCase{
-            {Order{100., 1, 1, kSide::BUY}, Order{99., 2, 1, kSide::SELL}},
+            {Order{100., 1, 1, kSideBuy}, Order{99., 2, 1, kSideSell}},
             3,
             {}
         }
