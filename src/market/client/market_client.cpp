@@ -39,6 +39,7 @@ void MarketClient::Connect(const char* address, int port) {
 
         if (connect(tcp_sockfd_, (struct sockaddr*)&serv_addr, sizeof(serv_addr)) == 0) {
             std::cout << "Connected to server on attempt " << attempt << std::endl;
+            SendID();
             return;
         }
 
@@ -51,6 +52,11 @@ void MarketClient::Connect(const char* address, int port) {
 
 void MarketClient::Disconnect() {
     close(tcp_sockfd_);
+}
+
+void MarketClient::SendID() {
+    int len = send_all(tcp_sockfd_, &id_, sizeof(id_));
+    if (len < 0) error("ERROR writing to socket");
 }
 
 void MarketClient::SendOrder(const Order& order) {

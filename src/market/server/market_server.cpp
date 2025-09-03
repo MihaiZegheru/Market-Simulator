@@ -39,7 +39,7 @@ void MarketServer::Start(int port) {
 
         for (int i = 0; i < nfds; ++i) {
             if (events[i].data.fd == listenfd_) {
-                HandleNewConnection();
+                HandleNewTCPConnection();
             } else {
                 HandleTCPMessage(events[i].data.fd);
             }
@@ -81,8 +81,9 @@ void MarketServer::InitializeSockets(int port) {
     }
 }
 
-void MarketServer::HandleNewConnection() {
-    int sockfd, rc;
+void MarketServer::HandleNewTCPConnection() {
+    int sockfd, len;
+    uint32_t client_id;
     struct sockaddr_in cli_addr;
     socklen_t clilen = sizeof(cli_addr);
 
@@ -95,19 +96,14 @@ void MarketServer::HandleNewConnection() {
             return;
         }
     }
+
+    len = recv_all(sockfd, buffer);
+    if (len < 0) error("ERROR reading from socket");
+    memcpy(&client_id, buffer, sizeof(client_id));
+
     printf("New connection accepted, fd: %d\n", sockfd);
 
-    int flag = 1;
-    rc = setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(int));
-    if (rc < 0) {
-        error("setsockopt");
-    }
-
-    ev.events = EPOLLIN | EPOLLET;
-    ev.data.fd = sockfd;
-    if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, sockfd, &ev) == -1) {
-        error("epoll_ctl: conn_sock");
-    }
+    AcceptAndRegisterClient(client_id, sockfd);
 }
 
 void MarketServer::HandleTCPMessage(int client_fd) {
@@ -131,6 +127,32 @@ void MarketServer::HandleTCPMessage(int client_fd) {
         perror("recv_all");
     }
 
+}
+
+void MarketServer::AcceptAndRegisterClient(uint32_t client_id, int client_fd) {
+    int flag = 1;
+    int rc = setsockopt(client_fd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(int));
+    if (rc < 0) {
+        error("setsockopt: disable Nagle");
+    }
+
+    ev.events = EPOLLIN | EPOLLET;
+    ev.data.fd = client_fd;
+    if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, client_fd, &ev) == -1) {
+        error("epoll_ctl: conn_sock");
+    }
+
+    auto it = clients_.find(client_id);
+    if (it == clients_.end()) {
+        clients_.insert({client_id, client_fd});
+        std::cout << "Registered new client with ID: " << client_id << 
+                     " on fd: " << client_fd << std::endl;
+    } else {
+        it->second = client_fd;
+        std::cout << "Client with ID: " << client_id <<
+                     " already registered. Updating fd to: " << client_fd <<
+                     std::endl;
+    }
 }
 
 void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
