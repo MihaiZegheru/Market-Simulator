@@ -159,9 +159,10 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
     Order order;
     memcpy(&order, buffer + 1, sizeof(order));
 
+    int ans = 0;
     switch (buffer[0]) {
     case 0: // Add Order
-        matching_engine_.AddOrder(order);
+        ans = matching_engine_.AddOrder(order);
         std::cout << "Added order: " << order << std::endl;
         break;
     case 1: // Cancel Order
@@ -183,7 +184,6 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
         return;
     }
 
-    printf("Here is the message: %s\n",buffer);
-    int len = send_all(client_fd,"ACK",3);
+    int len = send_all(client_fd, &ans, sizeof(ans));
     if (len < 0) error("ERROR writing to socket");
 }

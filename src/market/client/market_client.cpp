@@ -59,7 +59,8 @@ void MarketClient::SendID() {
     if (len < 0) error("ERROR writing to socket");
 }
 
-void MarketClient::SendOrder(const Order& order) {
+uint64_t MarketClient::SendOrder(const Order& order) {
+    uint64_t order_id;
 
     // TODO(b/0010): Add these constants somewhere.
 
@@ -77,5 +78,6 @@ void MarketClient::SendOrder(const Order& order) {
     if (len < 0) {
         error("ERROR reading from socket");
     }
-    std::cout << "Server response: " << send_buffer << std::endl;
+    memcpy(&order_id, send_buffer, sizeof(order_id));
+    return order_id;
 }

@@ -12,10 +12,9 @@ public:
     void Connect(const char* address, int port);
     void Disconnect();
 
-    // TODO(b/0008): Move the order ID generation to the server side and map
-    // clients to their orders.
+    // Returns the order ID assigned by the server.
+    uint64_t SendOrder(const Order& order);
 
-    void SendOrder(const Order& order);
     void CancelOrder(uint64_t order_id);
     void ModifyOrder(const Order& order);
 

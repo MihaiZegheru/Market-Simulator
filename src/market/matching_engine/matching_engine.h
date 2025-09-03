@@ -13,12 +13,12 @@ using OrderQueue = std::deque<Order>;
 
 class MatchingEngine {
 public:
-    MatchingEngine() : timestamp_(0) {};
+    MatchingEngine() : timestamp_(0), next_order_id_(1) {};
 
     // TODO(b/0001): Call AddOrder with a callback to return trades.
 
-    // Returns a list of trades executed as a result of adding the order.
-    void AddOrder(const Order& new_order);
+    // Returns the ID of the generated order.
+    uint64_t AddOrder(const Order& new_order);
 
     // Cancel an existing order by its ID.
     // Returns true if the order was found and canceled, false otherwise.
@@ -34,6 +34,11 @@ public:
     // Getter method for retrieving trades associated to an order.
     // Returns an empty vector if order could not be found.
     std::vector<Trade> GetTradesFor(uint64_t order_it); 
+
+private:
+    uint64_t GenerateOrderID() {
+        return next_order_id_++;
+    }
 
 private:
     // Store a reference to an order in the order book.
@@ -55,6 +60,8 @@ private:
     std::map<uint64_t, OrderRef> orders_;
     // Map of order ID to all the belonging trades.
     std::map<uint64_t, std::vector<Trade>> trades_;
+    
+    uint64_t next_order_id_;
     uint64_t timestamp_;
 };
 

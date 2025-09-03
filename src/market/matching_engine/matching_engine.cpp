@@ -4,13 +4,13 @@
 
 // It will create an entry in trades_, but does not guarantee it will ever be
 // populated. It is created here for branch efficieny.
-void MatchingEngine::AddOrder(const Order& new_order) {
+uint64_t MatchingEngine::AddOrder(const Order& new_order) {
     Order order = new_order;
+    uint64_t order_id = GenerateOrderID();
 
-    if (!trades_.contains(new_order.id)) {
-        trades_.insert({new_order.id, {}});
-    }
-    auto& trades = trades_[new_order.id];
+    trades_.insert({order_id, {}});
+    auto& trades = trades_[order_id];
+    order.id = order_id;
 
     if (order.side == kSideBuy) {
         while (!asks_.empty() &&
@@ -93,6 +93,7 @@ void MatchingEngine::AddOrder(const Order& new_order) {
                                                .side=kSideSell}});
         }
     }
+    return order_id;
 }
 
 // For memory efficiency it will erase entry from trades_ if no trades have been
