@@ -55,7 +55,7 @@ def initialize_database():
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS todos (
             id INTEGER PRIMARY KEY,
-            todo_number INTEGER,
+            todo_number INTEGER UNIQUE,
             file_path TEXT,
             line_number INTEGER,
             todo_text TEXT,
@@ -74,9 +74,25 @@ def save_todos_to_database(todo_list):
         for todo in todos:
             todo_number, file_path, line_number, todo_text = todo
             cursor.execute("""
-                INSERT OR IGNORE INTO todos (todo_number, file_path, line_number, todo_text, status)
-                VALUES (?, ?, ?, ?, ?)
-            """, (todo_number, file_path, line_number, todo_text, "open"))
+                SELECT status FROM todos WHERE todo_number = ?
+            """, (todo_number,))
+            existing_todo_status = cursor.fetchone()
+            
+
+            if existing_todo_status:
+                if existing_todo_status == "fixed":
+                    continue
+
+                cursor.execute("""
+                    UPDATE todos
+                    SET file_path = ?, line_number = ?, todo_text = ?
+                    WHERE todo_number = ?
+                """, (file_path, line_number, todo_text, todo_number))
+            else:
+                cursor.execute("""
+                    INSERT INTO todos (todo_number, file_path, line_number, todo_text, status)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (todo_number, file_path, line_number, todo_text, "open"))
 
     conn.commit()
     conn.close()

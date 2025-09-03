@@ -61,7 +61,7 @@ void MarketClient::Disconnect() {
 
 void MarketClient::SendOrder(const Order& order) {
 
-    // TODO(b/0009): Add these constants somewhere.
+    // TODO(b/0010): Add these constants somewhere.
 
     send_buffer[0] = 0;
     memcpy(send_buffer + 1, &order, sizeof(order));
