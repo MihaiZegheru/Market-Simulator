@@ -21,12 +21,10 @@ include_directories(
     ${MARKET_COMMON_DIR}
 )
 
-
-# TODO(b/0011): Move the server main to entry_points.
-
 # Create server exe
 add_executable(market_server
-    ${MARKET_SERVER_DIR}/server.cpp
+    ${ENTRY_POINTS_DIR}/server.cpp
+    ${MARKET_SERVER_DIR}/market_server.cpp
     ${MARKET_COMMON_DIR}/common.cpp
     ${MARKET_MATCHING_ENGINE_DIR}/matching_engine.cpp
 )

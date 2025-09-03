@@ -15,11 +15,6 @@
 
 char send_buffer[sizeof(Order) + 1];
 
-void error(const char *msg) {
-    perror(msg);
-    exit(0);
-}
-
 void MarketClient::Connect(const char* address, int port) {
     struct sockaddr_in serv_addr;
     struct hostent *server;

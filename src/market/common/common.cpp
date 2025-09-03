@@ -66,3 +66,8 @@ int send_all(int sockfd, const void *buf, size_t len) {
     }
     return len;
 }
+
+void error(const char *msg) {
+    perror(msg);
+    exit(0);
+}

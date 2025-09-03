@@ -1,0 +1,140 @@
+#include "market_server.h"
+
+#include <iostream>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include <netinet/in.h>
+#include <sys/epoll.h>
+#include <sys/types.h> 
+#include <sys/socket.h>
+
+#include "common.h"
+#include "structures.h"
+
+#define MAX_EVENTS 10
+
+struct epoll_event ev, events[MAX_EVENTS];
+char buffer[256];
+
+MarketServer::~MarketServer() {
+    Stop();
+}
+
+void MarketServer::Start(int port) {
+    InitializeSockets(port);
+    std::cout << "Server started on port " << port << std::endl;
+    running_ = true;
+    std::cout << epollfd_ << std::endl;
+    std::cout << listenfd_ << std::endl;
+
+    listen(listenfd_, 5);
+
+    while(running_) {
+        int nfds = epoll_wait(epollfd_, events, MAX_EVENTS, -1);
+        if (nfds == -1) {
+            error("epoll_wait");
+        }
+
+        for (int i = 0; i < nfds; ++i) {
+            if (events[i].data.fd == listenfd_) {
+                HandleNewConnection();
+            } else {
+                HandleTCPMessage(events[i].data.fd);
+            }
+        }
+    }
+}
+
+void MarketServer::Stop() {
+    running_ = false;
+    close(listenfd_);
+    close(epollfd_);
+}
+
+void MarketServer::InitializeSockets(int port) {
+    struct sockaddr_in serv_addr;
+
+    listenfd_ = socket(AF_INET, SOCK_STREAM, 0);
+    if (listenfd_ < 0) {
+        error("ERROR opening socket");
+    }
+    memset((char *) &serv_addr, 0, sizeof(serv_addr));
+
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_addr.s_addr = INADDR_ANY;
+    serv_addr.sin_port = htons(port);
+    if (bind(listenfd_, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) < 0) {
+        error("ERROR on binding");
+    }
+
+    epollfd_ = epoll_create1(0);
+    if (epollfd_ == -1) {
+        error("epoll_create1");
+    }
+    ev.events = EPOLLIN;
+    ev.data.fd = listenfd_;
+    if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, listenfd_, &ev) == -1) {
+        perror("epoll_ctl: listen_sock");
+        exit(EXIT_FAILURE);
+    }
+}
+
+void MarketServer::HandleNewConnection() {
+    int newsockfd;
+    struct sockaddr_in cli_addr;
+    socklen_t clilen = sizeof(cli_addr);
+
+    newsockfd = accept(listenfd_, (struct sockaddr *) &cli_addr, &clilen);
+    if (newsockfd == -1) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            return;
+        } else {
+            perror("accept");
+            return;
+        }
+    }
+    printf("New connection accepted, fd: %d\n", newsockfd);
+
+    // TODO(b/0006): Disable nagle.
+
+    ev.events = EPOLLIN | EPOLLET;
+    ev.data.fd = newsockfd;
+    if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, newsockfd, &ev) == -1) {
+        error("epoll_ctl: conn_sock");
+    }
+}
+
+void MarketServer::HandleTCPMessage(int client_fd) {
+
+    // TODO(b/0012): Optimize this memset and just append \0 at the end in recv_all.
+    memset(buffer, 0, 256);
+
+    int len = recv_all(client_fd, buffer);
+    std::cout << "Received data on fd " << client_fd << ": " << buffer << std::endl;
+    if (len <= 0) {
+        std::cout << "Closing connection on fd: " << client_fd << std::endl;
+        if (epoll_ctl(epollfd_, EPOLL_CTL_DEL, client_fd, NULL) == -1) {
+            error("epoll_ctl: conn_sock");
+        }
+        if (len == 0) {
+            close(client_fd);
+        } else {
+            perror("read");
+        }
+    } else {
+        Order order;
+        if (buffer[0] == 0) {
+            memcpy(&order, buffer + 1, sizeof(order));
+            matching_engine_.AddOrder(order);
+            std::cout << "Added order: " << order << std::endl;
+        } else {
+            printf("Unknown operation code: %d\n", buffer[0]);
+        }
+        printf("Here is the message: %s\n",buffer);
+        len = send_all(client_fd,"I got your message",18);
+        if (len < 0) error("ERROR writing to socket");
+    }
+}
