@@ -7,7 +7,7 @@
 #include <ostream>
 #include <vector>
 
-#include "structures.h"
+#include "market/common/structures.h"
 
 using OrderQueue = std::deque<Order>;
 

@@ -1,6 +1,5 @@
-#include "market_client.h"
-
-#include "structures.h"
+#include "market/client/market_client.h"
+#include "market/common/structures.h"
 
 int main() {
     MarketClient client;

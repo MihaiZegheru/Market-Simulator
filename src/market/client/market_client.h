@@ -1,7 +1,7 @@
 #ifndef MARKET_CLIENT_H__
 #define MARKET_CLIENT_H__
 
-#include "structures.h"
+#include "market/common/structures.h"
 
 class MarketClient {
 public:

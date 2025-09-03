@@ -10,8 +10,7 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 
-#include "common.h"
-#include "structures.h"
+#include "market/common/common.h"
 
 char send_buffer[sizeof(Order) + 1];
 

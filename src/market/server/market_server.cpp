@@ -12,8 +12,8 @@
 #include <sys/types.h> 
 #include <sys/socket.h>
 
-#include "common.h"
-#include "structures.h"
+#include "market/common/common.h"
+#include "market/common/structures.h"
 
 #define MAX_EVENTS 10
 

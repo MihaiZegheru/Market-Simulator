@@ -2,7 +2,7 @@
 
 #include <gtest/gtest.h>
 
-#include "structures.h"
+#include "market/common/structures.h"
 
 // Test case for AddOrder
 struct TradeTestCase {
