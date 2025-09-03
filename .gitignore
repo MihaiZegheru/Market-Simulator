@@ -45,3 +45,6 @@
 
 # IDEs and editors
 .vscode/
+
+# Storage
+/storage/tools/workflow_todos.db
