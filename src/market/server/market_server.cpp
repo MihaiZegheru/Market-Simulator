@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/epoll.h>
 #include <sys/types.h> 
 #include <sys/socket.h>
@@ -27,8 +28,6 @@ void MarketServer::Start(int port) {
     InitializeSockets(port);
     std::cout << "Server started on port " << port << std::endl;
     running_ = true;
-    std::cout << epollfd_ << std::endl;
-    std::cout << listenfd_ << std::endl;
 
     listen(listenfd_, 5);
 
@@ -83,12 +82,12 @@ void MarketServer::InitializeSockets(int port) {
 }
 
 void MarketServer::HandleNewConnection() {
-    int newsockfd;
+    int sockfd, rc;
     struct sockaddr_in cli_addr;
     socklen_t clilen = sizeof(cli_addr);
 
-    newsockfd = accept(listenfd_, (struct sockaddr *) &cli_addr, &clilen);
-    if (newsockfd == -1) {
+    sockfd = accept(listenfd_, (struct sockaddr *) &cli_addr, &clilen);
+    if (sockfd == -1) {
         if (errno == EAGAIN || errno == EWOULDBLOCK) {
             return;
         } else {
@@ -96,13 +95,17 @@ void MarketServer::HandleNewConnection() {
             return;
         }
     }
-    printf("New connection accepted, fd: %d\n", newsockfd);
+    printf("New connection accepted, fd: %d\n", sockfd);
 
-    // TODO(b/0006): Disable nagle.
+    int flag = 1;
+    rc = setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(int));
+    if (rc < 0) {
+        error("setsockopt");
+    }
 
     ev.events = EPOLLIN | EPOLLET;
-    ev.data.fd = newsockfd;
-    if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, newsockfd, &ev) == -1) {
+    ev.data.fd = sockfd;
+    if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, sockfd, &ev) == -1) {
         error("epoll_ctl: conn_sock");
     }
 }

@@ -5,7 +5,6 @@
 
 class MarketServer {
 public:
-    MarketServer() : listenfd_(-1), epollfd_(-1), running_(false) {};
     ~MarketServer();
 
     void Start(int port);
