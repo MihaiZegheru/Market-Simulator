@@ -15,6 +15,12 @@ private:
     void HandleNewConnection();
     void HandleTCPMessage(int client_fd);
 
+    // Handle order operations based on the first byte of the message.
+    // 0 - Add Order
+    // 1 - Cancel Order
+    // 2 - Modify Order
+    void HandleOrderOperation(int client_fd, void *buf);
+
 private:
     int listenfd_;
     int epollfd_;

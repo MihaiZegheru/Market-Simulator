@@ -116,28 +116,52 @@ void MarketServer::HandleTCPMessage(int client_fd) {
     memset(buffer, 0, 256);
 
     int len = recv_all(client_fd, buffer);
-    std::cout << "Received data on fd " << client_fd << ": " << buffer << std::endl;
-    if (len <= 0) {
+    if (len > 0) {
+        HandleOrderOperation(client_fd, buffer);
+        return;
+    }
+
+    if (len == 0) {
         std::cout << "Closing connection on fd: " << client_fd << std::endl;
         if (epoll_ctl(epollfd_, EPOLL_CTL_DEL, client_fd, NULL) == -1) {
             error("epoll_ctl: conn_sock");
         }
-        if (len == 0) {
-            close(client_fd);
-        } else {
-            perror("read");
-        }
+        close(client_fd);
     } else {
-        Order order;
-        if (buffer[0] == 0) {
-            memcpy(&order, buffer + 1, sizeof(order));
-            matching_engine_.AddOrder(order);
-            std::cout << "Added order: " << order << std::endl;
-        } else {
-            printf("Unknown operation code: %d\n", buffer[0]);
-        }
-        printf("Here is the message: %s\n",buffer);
-        len = send_all(client_fd,"I got your message",18);
-        if (len < 0) error("ERROR writing to socket");
+        perror("recv_all");
     }
+
+}
+
+void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
+    Order order;
+    memcpy(&order, buffer + 1, sizeof(order));
+
+    switch (buffer[0]) {
+    case 0: // Add Order
+        matching_engine_.AddOrder(order);
+        std::cout << "Added order: " << order << std::endl;
+        break;
+    case 1: // Cancel Order
+        if (matching_engine_.CancelOrder(order.id)) {
+            std::cout << "Canceled order with ID: " << order.id << std::endl;
+        } else {
+            std::cout << "Order with ID " << order.id << " not found for cancellation." << std::endl;
+        }
+        break;
+    case 2: // Modify Order
+        if (matching_engine_.ModifyOrder(order)) {
+            std::cout << "Modified order: " << order << std::endl;
+        } else {
+            std::cout << "Order with ID " << order.id << " not found for modification." << std::endl;
+        }
+        break;
+    default:
+        printf("Unknown operation code: %d\n", buffer[0]);
+        return;
+    }
+
+    printf("Here is the message: %s\n",buffer);
+    int len = send_all(client_fd,"ACK",3);
+    if (len < 0) error("ERROR writing to socket");
 }
