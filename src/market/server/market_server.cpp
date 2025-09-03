@@ -157,23 +157,28 @@ void MarketServer::AcceptAndRegisterClient(uint32_t client_id, int client_fd) {
 
 void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
     Order order;
-    memcpy(&order, buffer + 1, sizeof(order));
+    uint64_t order_id;
 
     int ans = 0;
     switch (buffer[0]) {
     case 0: // Add Order
+        memcpy(&order, buffer + 1, sizeof(order));
         ans = matching_engine_.AddOrder(order);
         std::cout << "Added order: " << order << std::endl;
         break;
     case 1: // Cancel Order
-        if (matching_engine_.CancelOrder(order.id)) {
-            std::cout << "Canceled order with ID: " << order.id << std::endl;
+        memcpy(&order_id, buffer + 1, sizeof(order_id));
+        ans = matching_engine_.CancelOrder(order_id);
+        if (ans) {
+            std::cout << "Canceled order with ID: " << order_id << std::endl;
         } else {
-            std::cout << "Order with ID " << order.id << " not found for cancellation." << std::endl;
+            std::cout << "Order with ID " << order_id << " not found for cancellation." << std::endl;
         }
         break;
     case 2: // Modify Order
-        if (matching_engine_.ModifyOrder(order)) {
+        memcpy(&order, buffer + 1, sizeof(order));
+        ans = matching_engine_.ModifyOrder(order);
+        if (ans) {
             std::cout << "Modified order: " << order << std::endl;
         } else {
             std::cout << "Order with ID " << order.id << " not found for modification." << std::endl;
@@ -184,6 +189,7 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
         return;
     }
 
+    std::cout << "Sending response: " << ans << " to fd: " << client_fd << std::endl;
     int len = send_all(client_fd, &ans, sizeof(ans));
     if (len < 0) error("ERROR writing to socket");
 }

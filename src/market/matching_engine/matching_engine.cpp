@@ -103,6 +103,7 @@ bool MatchingEngine::CancelOrder(uint64_t order_id) {
     if (it == orders_.end()) {
         return false;
     }
+    orders_.erase(it);
 
     auto ref = it->second;
     double price = ref.it->price;
@@ -129,10 +130,11 @@ bool MatchingEngine::CancelOrder(uint64_t order_id) {
 
 // price change | quantity increase -> send to back
 // quantity decrease -> keep position
-bool MatchingEngine::ModifyOrder(const Order& new_order) {
+uint64_t MatchingEngine::ModifyOrder(const Order& new_order) {
+    uint64_t order_id = 0;
     auto it = orders_.find(new_order.id);
     if (it == orders_.end()) {
-        return false;
+        return 0;
     }
 
     auto& ref = it->second;
@@ -144,12 +146,12 @@ bool MatchingEngine::ModifyOrder(const Order& new_order) {
         // since already looked-up.
 
         if (!CancelOrder(new_order.id)) {
-            return false;
+            return 0;
         }
-        AddOrder(new_order);
+        order_id = AddOrder(new_order);
     }
     order->quantity = new_order.quantity;
-    return true;
+    return order_id;
 }
 
 std::vector<Trade> MatchingEngine::GetTradesFor(uint64_t order_id) {

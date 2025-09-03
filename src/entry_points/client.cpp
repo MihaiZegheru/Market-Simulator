@@ -10,6 +10,25 @@ int main() {
     uint64_t order_id = client.SendOrder(Order{100.5, 1, 10, kSideBuy});
     std::cout << "Order ID received from server: " << order_id << std::endl;
 
+    bool canceled = client.CancelOrder(order_id);
+    std::cout << "Order canceled: " << (canceled ? "Yes" : "No") << std::endl;
+
+    uint64_t modified_order_id = client.ModifyOrder(Order{101.0, order_id, 15, kSideBuy});
+    if (modified_order_id != 0) {
+        std::cout << "Order modified. New Order ID: " << modified_order_id << std::endl;
+    } else {
+        std::cout << "Order modification failed." << std::endl;
+    }
+
+    order_id = client.SendOrder(Order{100.5, 1, 10, kSideBuy});
+    std::cout << "Order ID received from server: " << order_id << std::endl;
+    modified_order_id = client.ModifyOrder(Order{101.0, order_id, 15, kSideBuy});
+    if (modified_order_id != 0) {
+        std::cout << "Order modified. New Order ID: " << modified_order_id << std::endl;
+    } else {
+        std::cout << "Order modification failed." << std::endl;
+    }
+
     client.Disconnect();
     return 0;
 }

@@ -81,3 +81,39 @@ uint64_t MarketClient::SendOrder(const Order& order) {
     memcpy(&order_id, send_buffer, sizeof(order_id));
     return order_id;
 }
+
+bool MarketClient::CancelOrder(uint64_t order_id) {
+    bool res;
+    send_buffer[0] = 1;
+    memcpy(send_buffer + 1, &order_id, sizeof(order_id));
+    int len = send_all(tcp_sockfd_, send_buffer, sizeof(send_buffer));
+    if (len < 0) {
+        error("ERROR writing to socket");
+    }
+
+    memset(send_buffer, 0, sizeof(send_buffer));
+    len = recv_all(tcp_sockfd_, send_buffer);
+    if (len < 0) {
+        error("ERROR reading from socket");
+    }
+    memcpy(&res, send_buffer, sizeof(res));
+    return res;
+}
+
+uint64_t MarketClient::ModifyOrder(const Order& order) {
+    uint64_t order_id;
+    send_buffer[0] = 2;
+    memcpy(send_buffer + 1, &order, sizeof(order));
+    int len = send_all(tcp_sockfd_, send_buffer, sizeof(send_buffer));
+    if (len < 0) {
+        error("ERROR writing to socket");
+    }
+
+    memset(send_buffer, 0, sizeof(send_buffer));
+    len = recv_all(tcp_sockfd_, send_buffer);
+    if (len < 0) {
+        error("ERROR reading from socket");
+    }
+    memcpy(&order_id, send_buffer, sizeof(order_id));
+    return order_id;
+}

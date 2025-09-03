@@ -12,11 +12,16 @@ public:
     void Connect(const char* address, int port);
     void Disconnect();
 
-    // Returns the order ID assigned by the server.
+    // Returns the order_id assigned by the server.
     uint64_t SendOrder(const Order& order);
 
-    void CancelOrder(uint64_t order_id);
-    void ModifyOrder(const Order& order);
+    // Return 1 if order was canceled and 0 if there could not be found any
+    // matching order ID.
+    bool CancelOrder(uint64_t order_id);
+
+    // Return the order_id if order was modified and 0 if there could not be
+    // found any matching
+    uint64_t ModifyOrder(const Order& order);
 
 private:
     void SendID(); 

@@ -25,11 +25,11 @@ public:
     bool CancelOrder(uint64_t order_id);
 
     // Modify an existing order by its ID.
-    // Returns true if the order was found and modified, false otherwise.
+    // Returns the new order_id if the order was found and modified,
+    // false otherwise.
     //
-    // new_order should have the same ID as the existing order. This function
-    // does not create a new order; it modifies the existing one.
-    bool ModifyOrder(const Order& new_order);
+    // new_order should have the same ID as the existing order.
+    uint64_t ModifyOrder(const Order& new_order);
 
     // Getter method for retrieving trades associated to an order.
     // Returns an empty vector if order could not be found.
