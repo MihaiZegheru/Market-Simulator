@@ -10,7 +10,7 @@ def find_todos_in_file(file_path):
     todos = []
     with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
         for line_number, line in enumerate(file, start=1):
-            match = re.search(r'// TODO\(b/(\d+)\):\s*(.+)', line)
+            match = re.search(r'(?:#|//|/\*|\*/)\s*TODO\(b/(\d+)\):\s*(.+)', line)
             if match:
                 todo_number = int(match.group(1))
                 task_text = match.group(2).strip()
