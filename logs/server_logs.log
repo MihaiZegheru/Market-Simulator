@@ -1,2 +1,10 @@
 [2025-09-04 16:39:00.147] [INFO] /market/server/market_server.cpp:31 - Market server is running on port 8080
 [2025-09-04 16:39:09.037] [INFO] /market/server/market_server.cpp:31 - Market server is running on port 8080
+[2025-09-04 17:09:12.328] [INFO] /market/server/market_server.cpp:31 - Market server is running on port 8080
+[2025-09-04 17:09:26.795] [INFO] /market/server/market_server.cpp:114 - Accepted new connection from client ID: 1
+[2025-09-04 17:09:26.795] [INFO] /market/server/market_server.cpp:163 - Registered new client with ID: 1 on fd: 6
+[2025-09-04 17:09:26.795] [INFO] /market/server/market_server.cpp:181 - Add order: 1
+[2025-09-04 17:09:26.796] [INFO] /market/server/market_server.cpp:187 - Cancel order: 1
+[2025-09-04 17:09:26.796] [INFO] /market/server/market_server.cpp:198 - Modify order: not found: 1
+[2025-09-04 17:09:26.796] [INFO] /market/server/market_server.cpp:181 - Add order: 1
+[2025-09-04 17:09:26.796] [INFO] /market/server/market_server.cpp:196 - Modify order: 2

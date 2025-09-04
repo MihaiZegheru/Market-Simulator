@@ -25,7 +25,8 @@ public:
     void SetLogFile(const std::string& filename);
 
     // Log a message with the specified log level, file, and line number.
-    void Log(LogLevel level, const std::string& message, const char* file, int line);
+    void Log(LogLevel level, const std::string& message, const char* file,
+             int line, bool include_errorno = false);
 
 private:
     Logger() {}
@@ -41,10 +42,11 @@ namespace {
     __FILE__ + sizeof(PROJECT_SOURCE_DIR) - 1 : __FILE__)
 } // namespace
 
-#define LOG(level, msg) Log::Logger::GetInstance().Log(level, msg, RELATIVE_FILE, __LINE__)
-#define LOG_INFO(msg)   LOG(Log::LogLevel::INFO, msg)
-#define LOG_DEBUG(msg)  LOG(Log::LogLevel::DEBUG, msg)
-#define LOG_ERROR(msg)  LOG(Log::LogLevel::ERROR, msg)
+#define LOG(level, msg, err) Log::Logger::GetInstance().Log(level, msg, RELATIVE_FILE, __LINE__, err)
+#define LOG_INFO(msg)   LOG(Log::LogLevel::INFO, msg, false)
+#define LOG_DEBUG(msg)  LOG(Log::LogLevel::DEBUG, msg, false)
+#define LOG_ERROR(msg)  LOG(Log::LogLevel::ERROR, msg, false)
+#define LOG_PERROR(msg) LOG(Log::LogLevel::ERROR, msg, true)
 
 } // namespace Log
 

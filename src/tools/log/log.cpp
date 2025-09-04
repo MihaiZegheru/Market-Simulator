@@ -1,6 +1,8 @@
 #include "log.h"
 
+#include <cerrno>
 #include <chrono>
+#include <cstring>
 #include <ctime>
 #include <iomanip>
 
@@ -27,7 +29,7 @@ void Logger::SetLogFile(const std::string& filename) {
 }
 
 void Logger::Log(LogLevel level, const std::string& message, const char* file,
-               int line) {
+               int line, bool include_errno) {
     auto now = std::chrono::system_clock::now();
     auto duration = now.time_since_epoch();
 
@@ -41,12 +43,25 @@ void Logger::Log(LogLevel level, const std::string& message, const char* file,
         log_file_ << "[" << std::put_time(&now_tm, "%Y-%m-%d %H:%M:%S") << "." 
                   << std::setfill('0') << std::setw(3) << millis << "] "
                   << "[" << log_level_tags[static_cast<int>(level)] << "] "
-                  << file << ":" << line << " - " << message << std::endl;
+                  << file << ":" << line << " - " << message;
     } else {
         std::cout << "[" << std::put_time(&now_tm, "%Y-%m-%d %H:%M:%S") << ":" 
                   << std::setfill('0') << std::setw(3) << millis << "] "
                   << "[" << log_level_tags[static_cast<int>(level)] << "] "
-                  << file << ":" << line << " - " << message << std::endl;
+                  << file << ":" << line << " - " << message;
+    }
+    if (include_errno) {
+        if (log_file_.is_open()) {
+            log_file_ << strerror(errno) << std::endl;
+        } else {
+            std::cout << strerror(errno) << std::endl;
+        }
+    } else {
+        if (log_file_.is_open()) {
+            log_file_ << std::endl;
+        } else {
+            std::cout << std::endl;
+        }
     }
 }
 } // namespace Log

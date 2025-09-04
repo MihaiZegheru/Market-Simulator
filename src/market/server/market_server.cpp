@@ -1,6 +1,5 @@
 #include "market_server.h"
 
-#include <iostream>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,14 +29,14 @@ void MarketServer::Start(int port) {
     
     LOG_INFO("Market server is running on port 8080");
 
-    running_ = true;
-
     listen(listenfd_, 5);
-
+    
+    running_ = true;
     while(running_) {
         int nfds = epoll_wait(epollfd_, events, MAX_EVENTS, -1);
         if (nfds == -1) {
-            error("epoll_wait");
+            LOG_PERROR("epoll_wait");
+            exit(EXIT_FAILURE);
         }
 
         for (int i = 0; i < nfds; ++i) {
@@ -51,6 +50,7 @@ void MarketServer::Start(int port) {
 }
 
 void MarketServer::Stop() {
+    LOG_INFO("Stopping market server");
     running_ = false;
     close(listenfd_);
     close(epollfd_);
@@ -61,7 +61,8 @@ void MarketServer::InitializeSockets(int port) {
 
     listenfd_ = socket(AF_INET, SOCK_STREAM, 0);
     if (listenfd_ < 0) {
-        error("ERROR opening socket");
+        LOG_PERROR("ERROR opening socket");
+        exit(EXIT_FAILURE);
     }
     memset((char *) &serv_addr, 0, sizeof(serv_addr));
 
@@ -69,17 +70,19 @@ void MarketServer::InitializeSockets(int port) {
     serv_addr.sin_addr.s_addr = INADDR_ANY;
     serv_addr.sin_port = htons(port);
     if (bind(listenfd_, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) < 0) {
-        error("ERROR on binding");
+        LOG_PERROR("ERROR on binding");
+        exit(EXIT_FAILURE);
     }
 
     epollfd_ = epoll_create1(0);
     if (epollfd_ == -1) {
-        error("epoll_create1");
+        LOG_PERROR("epoll_create1");
+        exit(EXIT_FAILURE);
     }
     ev.events = EPOLLIN;
     ev.data.fd = listenfd_;
     if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, listenfd_, &ev) == -1) {
-        perror("epoll_ctl: listen_sock");
+        LOG_PERROR("epoll_ctl: listen_sock");
         exit(EXIT_FAILURE);
     }
 }
@@ -95,16 +98,19 @@ void MarketServer::HandleNewTCPConnection() {
         if (errno == EAGAIN || errno == EWOULDBLOCK) {
             return;
         } else {
-            perror("accept");
+            LOG_PERROR("accept");
             return;
         }
     }
 
     len = recv_all(sockfd, buffer);
-    if (len < 0) error("ERROR reading from socket");
+    if (len < 0) {
+        LOG_PERROR("ERROR reading from socket");
+        return;
+    }
     memcpy(&client_id, buffer, sizeof(client_id));
 
-    printf("New connection accepted, fd: %d\n", sockfd);
+    LOG_INFO("Accepted new connection from client ID: " + std::to_string(client_id));
 
     AcceptAndRegisterClient(client_id, sockfd);
 }
@@ -121,13 +127,14 @@ void MarketServer::HandleTCPMessage(int client_fd) {
     }
 
     if (len == 0) {
-        std::cout << "Closing connection on fd: " << client_fd << std::endl;
+        LOG_INFO("Client on fd: " + std::to_string(client_fd) + " disconnected.");
         if (epoll_ctl(epollfd_, EPOLL_CTL_DEL, client_fd, NULL) == -1) {
-            error("epoll_ctl: conn_sock");
+            LOG_PERROR("epoll_ctl: conn_sock");
+            exit(EXIT_FAILURE);
         }
         close(client_fd);
     } else {
-        perror("recv_all");
+        LOG_PERROR("ERROR reading from socket");
     }
 
 }
@@ -136,25 +143,28 @@ void MarketServer::AcceptAndRegisterClient(uint32_t client_id, int client_fd) {
     int flag = 1;
     int rc = setsockopt(client_fd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(int));
     if (rc < 0) {
-        error("setsockopt: disable Nagle");
+        LOG_PERROR("setsockopt(TCP_NODELAY) failed - Connection refused");
+        close(client_fd);
+        return;
     }
 
     ev.events = EPOLLIN | EPOLLET;
     ev.data.fd = client_fd;
     if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, client_fd, &ev) == -1) {
-        error("epoll_ctl: conn_sock");
+        LOG_PERROR("epoll_ctl: conn_sock");
+        close(client_fd);
+        return;
     }
 
     auto it = clients_.find(client_id);
     if (it == clients_.end()) {
         clients_.insert({client_id, client_fd});
-        std::cout << "Registered new client with ID: " << client_id << 
-                     " on fd: " << client_fd << std::endl;
+        LOG_INFO("Registered new client with ID: " + std::to_string(client_id) +
+                 " on fd: " + std::to_string(client_fd));
     } else {
         it->second = client_fd;
-        std::cout << "Client with ID: " << client_id <<
-                     " already registered. Updating fd to: " << client_fd <<
-                     std::endl;
+        LOG_INFO("Client with ID: " + std::to_string(client_id) +
+                 " already registered. Updating fd to: " + std::to_string(client_fd));
     }
 }
 
@@ -167,32 +177,31 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
     case 0: // Add Order
         memcpy(&order, buffer + 1, sizeof(order));
         ans = matching_engine_.AddOrder(order);
-        std::cout << "Added order: " << order << std::endl;
+        LOG_INFO("Add order: " + std::to_string(order.id));
         break;
     case 1: // Cancel Order
         memcpy(&order_id, buffer + 1, sizeof(order_id));
         ans = matching_engine_.CancelOrder(order_id);
         if (ans) {
-            std::cout << "Canceled order with ID: " << order_id << std::endl;
+            LOG_INFO("Cancel order: " + std::to_string(order_id));
         } else {
-            std::cout << "Order with ID " << order_id << " not found for cancellation." << std::endl;
+            LOG_INFO("Cancel order: not found: " + std::to_string(order_id));
         }
         break;
     case 2: // Modify Order
         memcpy(&order, buffer + 1, sizeof(order));
         ans = matching_engine_.ModifyOrder(order);
         if (ans) {
-            std::cout << "Modified order: " << order << std::endl;
+            LOG_INFO("Modify order: " + std::to_string(order.id));
         } else {
-            std::cout << "Order with ID " << order.id << " not found for modification." << std::endl;
+            LOG_INFO("Modify order: not found: " + std::to_string(order.id));
         }
         break;
     default:
-        printf("Unknown operation code: %d\n", buffer[0]);
+        LOG_INFO("Unknown operation code received: " + std::to_string(buffer[0]));
         return;
     }
 
-    std::cout << "Sending response: " << ans << " to fd: " << client_fd << std::endl;
     int len = send_all(client_fd, &ans, sizeof(ans));
     if (len < 0) error("ERROR writing to socket");
 }

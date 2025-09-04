@@ -48,3 +48,6 @@
 
 # Storage
 /storage/tools/workflow_todos.db
+
+# Logs
+logs/*.log
