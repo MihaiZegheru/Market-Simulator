@@ -4,6 +4,7 @@
 #include <deque>
 #include <inttypes.h>
 #include <map>
+#include <mutex>
 #include <ostream>
 #include <vector>
 
@@ -33,7 +34,18 @@ public:
 
     // Getter method for retrieving trades associated to an order.
     // Returns an empty vector if order could not be found.
-    std::vector<Trade> GetTradesFor(uint64_t order_it); 
+    std::vector<Trade> GetTradesFor(uint64_t order_it);
+
+    inline const std::map<double, OrderQueue, std::greater<double>>& GetBids() const {
+        return bids_;
+    };
+
+    inline const std::map<double, OrderQueue, std::less<double>>& GetAsks() const {
+        return asks_;
+    };
+
+public:
+    std::mutex engine_mutex_;
 
 private:
     uint64_t GenerateOrderID() {

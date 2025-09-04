@@ -1,8 +1,10 @@
 #ifndef MARKERT_SERVER_H__
 #define MARKERT_SERVER_H__
 
-#include <map>
 #include <cctype>
+#include <map>
+#include <mutex>
+#include <thread>
 
 #include "market/matching_engine/matching_engine.h"
 
@@ -10,13 +12,15 @@ class MarketServer {
 public:
     ~MarketServer();
 
-    void Start(int port);
+    void Start(int tcp_port, int multicast_port);
     void Stop();
 
 private:
-    void InitializeSockets(int port);
+    void InitializeTCPSockets(int port);
     void HandleNewTCPConnection();
     void HandleTCPMessage(int client_fd);
+
+    void InitializeMulticastUDPSocket(int port);
 
     // Accepts and registers new clients.
     void AcceptAndRegisterClient(uint32_t client_id, int client_fd);
@@ -27,11 +31,17 @@ private:
     // 2 - Modify Order
     void HandleOrderOperation(int client_fd, void *buf);
 
+    // Multicast the current order book to all clients.
+    void MulticastOrderBook();
+
 private:
     int listenfd_;
+    int multicast_fd_;
     int epollfd_;
     bool running_;
     MatchingEngine matching_engine_;
+
+    std::thread multicast_thread_; 
 
     // Map of client IDs to their socket fds.
     std::map<uint32_t, int> clients_;

@@ -5,10 +5,15 @@
 
 int main() {
     MarketClient client(1);
+    client.ReceiveBook();
+
+    // return 0;
     client.Connect("127.0.0.1", 8080);
 
     uint64_t order_id = client.SendOrder(Order{100.5, 1, 10, kSideBuy});
     std::cout << "Order ID received from server: " << order_id << std::endl;
+
+    client.ReceiveBook();
 
     bool canceled = client.CancelOrder(order_id);
     std::cout << "Order canceled: " << (canceled ? "Yes" : "No") << std::endl;
@@ -20,6 +25,12 @@ int main() {
         std::cout << "Order modification failed." << std::endl;
     }
 
+    client.ReceiveBook();
+    order_id = client.SendOrder(Order{100.5, 1, 10, kSideSell});
+    order_id = client.SendOrder(Order{100.5, 1, 10, kSideSell});
+    order_id = client.SendOrder(Order{100.5, 1, 10, kSideSell});
+    order_id = client.SendOrder(Order{100.5, 1, 10, kSideSell});
+    client.ReceiveBook();
     order_id = client.SendOrder(Order{100.5, 1, 10, kSideBuy});
     std::cout << "Order ID received from server: " << order_id << std::endl;
     modified_order_id = client.ModifyOrder(Order{101.0, order_id, 15, kSideBuy});
@@ -28,6 +39,8 @@ int main() {
     } else {
         std::cout << "Order modification failed." << std::endl;
     }
+
+    client.ReceiveBook();
 
     client.Disconnect();
     return 0;

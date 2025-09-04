@@ -5,6 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/epoll.h>
@@ -19,26 +20,72 @@
 
 struct epoll_event ev, events[MAX_EVENTS];
 char buffer[256];
+char book_buffer[2048*4];
+
+namespace {
+
+    int SerializeBook(const std::map<double, OrderQueue, std::greater<double>>& bids,
+                       const std::map<double, OrderQueue, std::less<double>>& asks,
+                       void* buf) {
+        size_t order_memsize = sizeof(Order);
+        uint32_t count = 0;
+        char* asks_count_ptr;
+        char* write_ptr = ((char *)buf) + sizeof(count);
+
+        for (const auto& [key, orders] : bids) {
+            for (const auto& order : orders) {
+                count++;
+                memcpy(write_ptr, &order, order_memsize);
+                write_ptr += order_memsize;
+            }
+        }
+        memcpy(((char *)buf), &count, sizeof(count));
+        
+        count = 0;
+        asks_count_ptr = write_ptr;
+        write_ptr += sizeof(count);
+        for (const auto& [key, orders] : asks) {
+            for (const auto& order : orders) {
+                count++;
+                memcpy(write_ptr, &order, order_memsize);
+                write_ptr += order_memsize;
+            }
+        }
+        memcpy(asks_count_ptr, &count, sizeof(count));  
+        return write_ptr - (char *)buf;  
+    }    
+} // namespace
 
 MarketServer::~MarketServer() {
     Stop();
 }
 
-void MarketServer::Start(int port) {
-    InitializeSockets(port);
+void MarketServer::Start(int tcp_port, int multicast_port) {
+    InitializeTCPSockets(tcp_port);
+    InitializeMulticastUDPSocket(multicast_port);
     
     LOG_INFO("Market server is running on port 8080");
 
     listen(listenfd_, 5);
-    
+
+    multicast_thread_ = std::thread([this]() {
+        while (running_) {
+            {
+                MulticastOrderBook();
+            }
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+    });
+        
     running_ = true;
     while(running_) {
+        LOG_DEBUG("Waiting for epoll events");
         int nfds = epoll_wait(epollfd_, events, MAX_EVENTS, -1);
         if (nfds == -1) {
             LOG_PERROR("epoll_wait");
             exit(EXIT_FAILURE);
         }
-
+        LOG_DEBUG("Epoll events received: " + std::to_string(nfds));
         for (int i = 0; i < nfds; ++i) {
             if (events[i].data.fd == listenfd_) {
                 HandleNewTCPConnection();
@@ -52,11 +99,17 @@ void MarketServer::Start(int port) {
 void MarketServer::Stop() {
     LOG_INFO("Stopping market server");
     running_ = false;
+
+    if (multicast_thread_.joinable()) {
+        multicast_thread_.join();
+    }
+
+    close(multicast_fd_);
     close(listenfd_);
     close(epollfd_);
 }
 
-void MarketServer::InitializeSockets(int port) {
+void MarketServer::InitializeTCPSockets(int port) {
     struct sockaddr_in serv_addr;
 
     listenfd_ = socket(AF_INET, SOCK_STREAM, 0);
@@ -177,7 +230,7 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
     case 0: // Add Order
         memcpy(&order, buffer + 1, sizeof(order));
         ans = matching_engine_.AddOrder(order);
-        LOG_INFO("Add order: " + std::to_string(order.id));
+        LOG_INFO("Add order: " + std::to_string(ans));
         break;
     case 1: // Cancel Order
         memcpy(&order_id, buffer + 1, sizeof(order_id));
@@ -189,6 +242,7 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
         }
         break;
     case 2: // Modify Order
+        LOG_DEBUG("Modify order request received");
         memcpy(&order, buffer + 1, sizeof(order));
         ans = matching_engine_.ModifyOrder(order);
         if (ans) {
@@ -201,7 +255,51 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
         LOG_INFO("Unknown operation code received: " + std::to_string(buffer[0]));
         return;
     }
-
+    LOG_DEBUG("Sending response: " + std::to_string(ans));
     int len = send_all(client_fd, &ans, sizeof(ans));
+    LOG_DEBUG("Sent bytes: " + std::to_string(len));
     if (len < 0) error("ERROR writing to socket");
+}
+
+void MarketServer::InitializeMulticastUDPSocket(int port) {
+    struct sockaddr_in multicast_addr;
+
+    multicast_fd_ = socket(AF_INET, SOCK_DGRAM, 0);
+    if (multicast_fd_ < 0) {
+        LOG_PERROR("ERROR opening UDP socket for multicast");
+        return;
+    }
+
+    if (kUseLoopbackFlag) {
+        int opt = 1;
+        if (setsockopt(multicast_fd_, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+            LOG_PERROR("ERROR setting SO_REUSEADDR");
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    memset((char *) &multicast_addr, 0, sizeof(multicast_addr));
+    multicast_addr.sin_family = AF_INET;
+    multicast_addr.sin_port = htons(12345); // TODO: Add these constants smhr
+    inet_pton(AF_INET, "239.0.0.1", &multicast_addr.sin_addr);
+}
+
+void MarketServer::MulticastOrderBook() {
+    struct sockaddr_in multicast_addr;
+    memset((char *) &multicast_addr, 0, sizeof(multicast_addr));
+    multicast_addr.sin_family = AF_INET;
+    multicast_addr.sin_port = htons(12345); // TODO: Add these constants smhr
+    inet_pton(AF_INET, "239.0.0.1", &multicast_addr.sin_addr);
+
+    {
+        std::lock_guard<std::mutex> engine_lock(matching_engine_.engine_mutex_);
+        int len = SerializeBook(matching_engine_.GetBids(), matching_engine_.GetAsks(), book_buffer);
+        len = sendto(multicast_fd_, book_buffer, len, 0,
+                     (struct sockaddr*)&multicast_addr, sizeof(multicast_addr));
+        if (len < 0) {
+            LOG_PERROR("ERROR sending multicast message " + std::to_string(len));
+        } else {
+            LOG_INFO("Multicast message sent, bytes: " + std::to_string(len));
+        }
+    }
 }

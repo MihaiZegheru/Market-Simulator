@@ -5,14 +5,49 @@
 #include <unistd.h>
 #include <string.h>
 
+#include <arpa/inet.h>
 #include <netdb.h> 
 #include <netinet/in.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 
 #include "market/common/common.h"
+#include "tools/log/log.h"
 
 char send_buffer[sizeof(Order) + 1];
+char book_buffer[2048*4];
+
+namespace {
+
+    void DeserializeBook(void *buf) {
+        uint32_t count = 0;
+        size_t order_memsize = sizeof(Order);
+        char* read_ptr = (char *)buf;
+
+        memcpy(&count, read_ptr, sizeof(count));
+        read_ptr += sizeof(count);
+        std::cout << "Bids (" << count << " orders):" << std::endl;
+        for (uint32_t i = 0; i < count; ++i) {
+            Order order;
+            memcpy(&order, read_ptr, order_memsize);
+            read_ptr += order_memsize;
+            std::cout << "ID: " << order.id << " Price: " << order.price 
+                      << " Quantity: " << order.quantity 
+                      << " Side: " << (order.side ? "Buy" : "Sell") << std::endl;
+        }
+        memcpy(&count, read_ptr, sizeof(count));
+        read_ptr += sizeof(count);
+        std::cout << "Asks (" << count << " orders):" << std::endl;
+        for (uint32_t i = 0; i < count; ++i) {
+            Order order;
+            memcpy(&order, read_ptr, order_memsize);
+            read_ptr += order_memsize;
+            std::cout << "ID: " << order.id << " Price: " << order.price 
+                      << " Quantity: " << order.quantity 
+                      << " Side: " << (order.side ? "Buy" : "Sell") << std::endl;
+        }
+    }
+} // namespace
 
 void MarketClient::Connect(const char* address, int port) {
     struct sockaddr_in serv_addr;
@@ -116,4 +151,50 @@ uint64_t MarketClient::ModifyOrder(const Order& order) {
     }
     memcpy(&order_id, send_buffer, sizeof(order_id));
     return order_id;
+}
+
+void MarketClient::ReceiveBook() {
+    int sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sockfd < 0) {
+        LOG_PERROR("ERROR opening UDP socket for multicast");
+        exit(EXIT_FAILURE);
+    }
+    if (kUseLoopbackFlag) {
+        int opt = 1;
+        if (setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+            LOG_PERROR("ERROR setting SO_REUSEADDR");
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    struct sockaddr_in multicast_addr;
+    memset(&multicast_addr, 0, sizeof(multicast_addr));
+    multicast_addr.sin_family = AF_INET;
+    multicast_addr.sin_port = htons(12345);
+    multicast_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+
+    if (bind(sockfd, (struct sockaddr*)&multicast_addr, sizeof(multicast_addr)) < 0) {
+        LOG_PERROR("ERROR on binding multicast socket");
+        exit(EXIT_FAILURE);
+    }
+
+    struct ip_mreq multicast_request;
+    multicast_request.imr_multiaddr.s_addr = inet_addr("239.0.0.1");
+    multicast_request.imr_interface.s_addr = htonl(INADDR_ANY);
+    LOG_DEBUG("Joining multicast group");
+
+    if (setsockopt(sockfd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &multicast_request, sizeof(multicast_request)) < 0) {
+        LOG_PERROR("ERROR joining multicast group");
+        exit(EXIT_FAILURE);
+    } else {
+        LOG_DEBUG("Successfully joined multicast group");
+    }
+    
+    int n = recvfrom(sockfd, book_buffer, sizeof(book_buffer), 0, nullptr, nullptr);
+    LOG_DEBUG("Received multicast data");
+    if (n > 0) {
+        DeserializeBook(book_buffer);
+    }
+
+    close(sockfd);
 }

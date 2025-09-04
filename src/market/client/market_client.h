@@ -23,6 +23,8 @@ public:
     // found any matching
     uint64_t ModifyOrder(const Order& order);
 
+    void ReceiveBook();
+
 private:
     void SendID(); 
 
