@@ -2,7 +2,7 @@ add_executable(server
     server.cpp
 )
 
-target_link_libraries(server PRIVATE market_server)
+target_link_libraries(server PRIVATE market_server log)
 
 add_executable(client
     client.cpp

@@ -14,6 +14,7 @@
 
 #include "market/common/common.h"
 #include "market/common/structures.h"
+#include "tools/log/log.h"
 
 #define MAX_EVENTS 10
 
@@ -26,7 +27,9 @@ MarketServer::~MarketServer() {
 
 void MarketServer::Start(int port) {
     InitializeSockets(port);
-    std::cout << "Server started on port " << port << std::endl;
+    
+    LOG_INFO("Market server is running on port 8080");
+
     running_ = true;
 
     listen(listenfd_, 5);

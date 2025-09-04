@@ -7,7 +7,7 @@
 const bool kSideBuy = false;
 const bool kSideSell = true;
 
-// TODO(b/00013): Add another Order struct for AddOrder server calls - we don't need to send the ID from client to server.
+// TODO(b/00014): Add another Order struct for AddOrder server calls - we don't need to send the ID from client to server.
 
 struct Order {
     double price;
