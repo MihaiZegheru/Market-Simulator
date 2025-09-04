@@ -2,11 +2,19 @@
 
 #include <algorithm>
 
+#include "tools/log/log.h"
+
 // It will create an entry in trades_, but does not guarantee it will ever be
 // populated. It is created here for branch efficieny.
 uint64_t MatchingEngine::AddOrder(const Order& new_order) {
+    std::lock_guard<std::mutex> lock(engine_mutex_);
+
     Order order = new_order;
     uint64_t order_id = GenerateOrderID();
+    LOG_DEBUG("Add order: " + std::to_string(order_id) +
+              " Price: " + std::to_string(order.price) +
+              " Qty: " + std::to_string(order.quantity) +
+              " Side: " + (order.side == kSideBuy ? "Buy" : "Sell"));
 
     trades_.insert({order_id, {}});
     auto& trades = trades_[order_id];
@@ -99,6 +107,8 @@ uint64_t MatchingEngine::AddOrder(const Order& new_order) {
 // For memory efficiency it will erase entry from trades_ if no trades have been
 // made.
 bool MatchingEngine::CancelOrder(uint64_t order_id) {
+    std::lock_guard<std::mutex> lock(engine_mutex_);
+
     auto it = orders_.find(order_id);
     if (it == orders_.end()) {
         return false;
@@ -131,6 +141,8 @@ bool MatchingEngine::CancelOrder(uint64_t order_id) {
 // price change | quantity increase -> send to back
 // quantity decrease -> keep position
 uint64_t MatchingEngine::ModifyOrder(const Order& new_order) {
+    std::unique_lock<std::mutex> lock(engine_mutex_);
+
     uint64_t order_id = 0;
     auto it = orders_.find(new_order.id);
     if (it == orders_.end()) {
@@ -145,10 +157,12 @@ uint64_t MatchingEngine::ModifyOrder(const Order& new_order) {
         // TODO(b/0005): Consider removing some check in this execution flow
         // since already looked-up.
 
+        lock.unlock();
         if (!CancelOrder(new_order.id)) {
             return 0;
         }
         order_id = AddOrder(new_order);
+        return order_id;
     }
     order->quantity = new_order.quantity;
     return order_id;
