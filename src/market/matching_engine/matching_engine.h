@@ -14,7 +14,7 @@ using OrderQueue = std::deque<Order>;
 
 class MatchingEngine {
 public:
-    MatchingEngine() : timestamp_(0), next_order_id_(1) {};
+    MatchingEngine() : timestamp_(0), next_order_id_(1), flag_book_updated_(0) {};
 
     // TODO(b/0001): Call AddOrder with a callback to return trades.
 
@@ -46,6 +46,7 @@ public:
 
 public:
     std::mutex engine_mutex_;
+    bool flag_book_updated_;
 
 private:
     uint64_t GenerateOrderID() {

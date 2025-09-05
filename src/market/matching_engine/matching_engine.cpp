@@ -101,6 +101,7 @@ uint64_t MatchingEngine::AddOrder(const Order& new_order) {
                                                .side=kSideSell}});
         }
     }
+    flag_book_updated_ = true;
     return order_id;
 }
 
@@ -135,6 +136,7 @@ bool MatchingEngine::CancelOrder(uint64_t order_id) {
     if (it2 != trades_.end() && it2->second.empty()) {
         trades_.erase(it2);
     }
+    flag_book_updated_ = true;
     return true;
 }
 
@@ -165,6 +167,7 @@ uint64_t MatchingEngine::ModifyOrder(const Order& new_order) {
         return order_id;
     }
     order->quantity = new_order.quantity;
+    flag_book_updated_ = true;
     return order_id;
 }
 

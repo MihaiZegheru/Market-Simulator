@@ -31,9 +31,7 @@ namespace {
             Order order;
             memcpy(&order, read_ptr, order_memsize);
             read_ptr += order_memsize;
-            std::cout << "ID: " << order.id << " Price: " << order.price 
-                      << " Quantity: " << order.quantity 
-                      << " Side: " << (order.side ? "Buy" : "Sell") << std::endl;
+            std::cout << order << std::endl;
         }
         memcpy(&count, read_ptr, sizeof(count));
         read_ptr += sizeof(count);
@@ -42,9 +40,7 @@ namespace {
             Order order;
             memcpy(&order, read_ptr, order_memsize);
             read_ptr += order_memsize;
-            std::cout << "ID: " << order.id << " Price: " << order.price 
-                      << " Quantity: " << order.quantity 
-                      << " Side: " << (order.side ? "Buy" : "Sell") << std::endl;
+            std::cout << order << std::endl;
         }
     }
 } // namespace
@@ -153,15 +149,42 @@ uint64_t MarketClient::ModifyOrder(const Order& order) {
     return order_id;
 }
 
-void MarketClient::ReceiveBook() {
-    int sockfd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (sockfd < 0) {
+void MarketClient::SubscribeToBook(const char* address, int port) {
+    if (subscribed_to_book_) {
+        LOG_ERROR("Already subscribed to book.");
+        return;
+    }
+
+    ConnectToMulticast(address, port);
+    subscribed_to_book_ = true;
+    multicast_thread_ = std::thread([this]() {
+        while (subscribed_to_book_) {
+            {
+                ListenMulticastBook();
+            }
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+    });
+}
+
+void MarketClient::UnsubscribeFromBook() {
+    subscribed_to_book_ = false;
+    if (multicast_thread_.joinable()) {
+        multicast_thread_.join();
+    }
+    close(multicast_fd_);
+}
+
+void MarketClient::ConnectToMulticast(const char* address, int port) {
+    multicast_fd_ = socket(AF_INET, SOCK_DGRAM, 0);
+    if (multicast_fd_ < 0) {
         LOG_PERROR("ERROR opening UDP socket for multicast");
         exit(EXIT_FAILURE);
     }
     if (kUseLoopbackFlag) {
         int opt = 1;
-        if (setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+        if (setsockopt(multicast_fd_, SOL_SOCKET, SO_REUSEADDR, &opt,
+                       sizeof(opt)) < 0) {
             LOG_PERROR("ERROR setting SO_REUSEADDR");
             exit(EXIT_FAILURE);
         }
@@ -170,31 +193,35 @@ void MarketClient::ReceiveBook() {
     struct sockaddr_in multicast_addr;
     memset(&multicast_addr, 0, sizeof(multicast_addr));
     multicast_addr.sin_family = AF_INET;
-    multicast_addr.sin_port = htons(12345);
+    multicast_addr.sin_port = htons(port);
     multicast_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 
-    if (bind(sockfd, (struct sockaddr*)&multicast_addr, sizeof(multicast_addr)) < 0) {
+    if (bind(multicast_fd_, (struct sockaddr*)&multicast_addr,
+        sizeof(multicast_addr)) < 0) {
         LOG_PERROR("ERROR on binding multicast socket");
         exit(EXIT_FAILURE);
     }
 
     struct ip_mreq multicast_request;
-    multicast_request.imr_multiaddr.s_addr = inet_addr("239.0.0.1");
+    multicast_request.imr_multiaddr.s_addr = inet_addr(address);
     multicast_request.imr_interface.s_addr = htonl(INADDR_ANY);
     LOG_DEBUG("Joining multicast group");
 
-    if (setsockopt(sockfd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &multicast_request, sizeof(multicast_request)) < 0) {
+    if (setsockopt(multicast_fd_, IPPROTO_IP, IP_ADD_MEMBERSHIP,
+                   &multicast_request, sizeof(multicast_request)) < 0) {
         LOG_PERROR("ERROR joining multicast group");
         exit(EXIT_FAILURE);
     } else {
         LOG_DEBUG("Successfully joined multicast group");
     }
-    
-    int n = recvfrom(sockfd, book_buffer, sizeof(book_buffer), 0, nullptr, nullptr);
-    LOG_DEBUG("Received multicast data");
-    if (n > 0) {
-        DeserializeBook(book_buffer);
-    }
+}
 
-    close(sockfd);
+void MarketClient::ListenMulticastBook() {
+    int len = recvfrom(multicast_fd_, book_buffer, sizeof(book_buffer), 0,
+                       nullptr, nullptr);
+    if (len > 0) {
+        DeserializeBook(book_buffer);
+    } else {
+        LOG_PERROR("ERROR receiving multicast book");
+    }
 }

@@ -6,10 +6,13 @@
 #include <mutex>
 #include <thread>
 
+#include <netinet/in.h>
+
 #include "market/matching_engine/matching_engine.h"
 
 class MarketServer {
 public:
+    MarketServer() {}
     ~MarketServer();
 
     void Start(int tcp_port, int multicast_port);
@@ -36,11 +39,12 @@ private:
 
 private:
     int listenfd_;
-    int multicast_fd_;
     int epollfd_;
     bool running_;
     MatchingEngine matching_engine_;
-
+    
+    int multicast_fd_;
+    struct sockaddr_in multicast_addr_;
     std::thread multicast_thread_; 
 
     // Map of client IDs to their socket fds.

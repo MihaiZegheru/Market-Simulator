@@ -6,11 +6,9 @@
 #include <unistd.h>
 
 #include <arpa/inet.h>
-#include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/epoll.h>
 #include <sys/types.h> 
-#include <sys/socket.h>
 
 #include "market/common/common.h"
 #include "market/common/structures.h"
@@ -48,6 +46,7 @@ namespace {
             for (const auto& order : orders) {
                 count++;
                 memcpy(write_ptr, &order, order_memsize);
+                std::cout << *(Order *)write_ptr << std::endl;
                 write_ptr += order_memsize;
             }
         }
@@ -262,8 +261,6 @@ void MarketServer::HandleOrderOperation(int client_fd, void *buf) {
 }
 
 void MarketServer::InitializeMulticastUDPSocket(int port) {
-    struct sockaddr_in multicast_addr;
-
     multicast_fd_ = socket(AF_INET, SOCK_DGRAM, 0);
     if (multicast_fd_ < 0) {
         LOG_PERROR("ERROR opening UDP socket for multicast");
@@ -278,24 +275,18 @@ void MarketServer::InitializeMulticastUDPSocket(int port) {
         }
     }
 
-    memset((char *) &multicast_addr, 0, sizeof(multicast_addr));
-    multicast_addr.sin_family = AF_INET;
-    multicast_addr.sin_port = htons(12345); // TODO: Add these constants smhr
-    inet_pton(AF_INET, "239.0.0.1", &multicast_addr.sin_addr);
+    memset((char *) &multicast_addr_, 0, sizeof(multicast_addr_));
+    multicast_addr_.sin_family = AF_INET;
+    multicast_addr_.sin_port = htons(port); // TODO: Add these constants smhr
+    inet_pton(AF_INET, "239.0.0.1", &multicast_addr_.sin_addr);
 }
 
 void MarketServer::MulticastOrderBook() {
-    struct sockaddr_in multicast_addr;
-    memset((char *) &multicast_addr, 0, sizeof(multicast_addr));
-    multicast_addr.sin_family = AF_INET;
-    multicast_addr.sin_port = htons(12345); // TODO: Add these constants smhr
-    inet_pton(AF_INET, "239.0.0.1", &multicast_addr.sin_addr);
-
     {
         std::lock_guard<std::mutex> engine_lock(matching_engine_.engine_mutex_);
         int len = SerializeBook(matching_engine_.GetBids(), matching_engine_.GetAsks(), book_buffer);
         len = sendto(multicast_fd_, book_buffer, len, 0,
-                     (struct sockaddr*)&multicast_addr, sizeof(multicast_addr));
+                     (struct sockaddr*)&multicast_addr_, sizeof(multicast_addr_));
         if (len < 0) {
             LOG_PERROR("ERROR sending multicast message " + std::to_string(len));
         } else {
