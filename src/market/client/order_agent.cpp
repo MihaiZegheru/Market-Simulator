@@ -16,8 +16,8 @@ char send_buffer[sizeof(Order) + 1];
 } // namespace
 
 void MarketClient::OrderAgent::Connect(const char* address, int port) {
-    if (sock_fd_ >= 0) {
-        LOG_ERROR("Already connected to server.");
+    if (is_connected_) {
+        LOG_ERROR("Connect: already connected");
         return;
     }
 
@@ -29,13 +29,14 @@ void MarketClient::OrderAgent::Connect(const char* address, int port) {
     for (int i = 1; i <= retries; ++i) {
         sock_fd_ = socket(AF_INET, SOCK_STREAM, 0);
         if (sock_fd_ < 0) {
-            error("ERROR opening socket");
+            LOG_PERROR("Connect: error opening socket: ");
+            exit(EXIT_FAILURE);
         }
 
         server = gethostbyname(address);
         if (server == NULL) {
-            fprintf(stderr, "ERROR, no such host\n");
-            exit(0);
+            LOG_ERROR("Connect: no such host");
+            exit(EXIT_FAILURE);
         }
 
         memset((char*)&serv_addr, 0, sizeof(serv_addr));
@@ -44,20 +45,21 @@ void MarketClient::OrderAgent::Connect(const char* address, int port) {
         serv_addr.sin_port = htons(port);
 
         if (connect(sock_fd_, (struct sockaddr*)&serv_addr, sizeof(serv_addr)) == 0) {
-            std::cout << "Connected to server on attempt " << i << std::endl;
+            LOG_INFO("Connected to server at " + std::string(address) + ":" + std::to_string(port));
             RegisterClient();
+            is_connected_ = true;
             return;
         }
-
-        std::cerr << "Connection attempt " << i << " failed. Retrying in " << delay << " seconds..." << std::endl;
+        LOG_PERROR("Connect: error connecting: ");
         close(sock_fd_);
         sleep(delay);
     }
-    error("ERROR connecting after multiple attempts");
+    LOG_PERROR("Connect: all retries failed: ");
+    exit(EXIT_FAILURE);
 }
 
 void MarketClient::OrderAgent::Disconnect() {
-    if (sock_fd_ < 0) {
+    if (!is_connected_) {
         LOG_ERROR("Not connected to server.");
         return;
     }
@@ -66,8 +68,11 @@ void MarketClient::OrderAgent::Disconnect() {
 }
 
 void MarketClient::OrderAgent::RegisterClient() {
-    int len = send_all(sock_fd_, &id_, sizeof(id_));
-    if (len < 0) error("ERROR writing to socket");
+    int len = send_all(sock_fd_, &client_.id_, sizeof(client_.id_));
+    if (len < 0) {
+        LOG_PERROR("RegisterClient: error sending client ID: ");
+        exit(EXIT_FAILURE);
+    }
 }
 
 uint64_t MarketClient::OrderAgent::SendOrder(const Order& order) {
@@ -79,7 +84,8 @@ uint64_t MarketClient::OrderAgent::SendOrder(const Order& order) {
     memcpy(send_buffer + 1, &order, sizeof(order));
     int len = send_all(sock_fd_, send_buffer, sizeof(send_buffer));
     if (len < 0) {
-        error("ERROR writing to socket");
+        LOG_PERROR("SendOrder: error sending order: ");
+        return -1;
     }
 
     // TODO(b/0009): Handle server response accordingly for failure or success.
@@ -87,7 +93,8 @@ uint64_t MarketClient::OrderAgent::SendOrder(const Order& order) {
     memset(send_buffer, 0, sizeof(send_buffer));
     len = recv_all(sock_fd_, send_buffer);
     if (len < 0) {
-        error("ERROR reading from socket");
+        LOG_PERROR("SendOrder: error reading response: ");
+        return -1;
     }
     memcpy(&order_id, send_buffer, sizeof(order_id));
     return order_id;
@@ -99,13 +106,15 @@ bool MarketClient::OrderAgent::CancelOrder(uint64_t order_id) {
     memcpy(send_buffer + 1, &order_id, sizeof(order_id));
     int len = send_all(sock_fd_, send_buffer, sizeof(send_buffer));
     if (len < 0) {
-        error("ERROR writing to socket");
+        LOG_PERROR("CancelOrder: error sending cancel request: ");
+        return 0;
     }
 
     memset(send_buffer, 0, sizeof(send_buffer));
     len = recv_all(sock_fd_, send_buffer);
     if (len < 0) {
-        error("ERROR reading from socket");
+        LOG_PERROR("CancelOrder: error reading response: ");
+        return 0;
     }
     memcpy(&res, send_buffer, sizeof(res));
     return res;
@@ -117,13 +126,15 @@ uint64_t MarketClient::OrderAgent::ModifyOrder(const Order& order) {
     memcpy(send_buffer + 1, &order, sizeof(order));
     int len = send_all(sock_fd_, send_buffer, sizeof(send_buffer));
     if (len < 0) {
-        error("ERROR writing to socket");
+        LOG_PERROR("ModifyOrder: error sending modify request: ");
+        return -1;
     }
 
     memset(send_buffer, 0, sizeof(send_buffer));
     len = recv_all(sock_fd_, send_buffer);
     if (len < 0) {
-        error("ERROR reading from socket");
+        LOG_PERROR("ModifyOrder: error reading response: ");
+        return -1;
     }
     memcpy(&order_id, send_buffer, sizeof(order_id));
     return order_id;

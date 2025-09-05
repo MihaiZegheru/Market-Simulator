@@ -8,15 +8,20 @@
 
 namespace marketclient {
 
+// MarketClient encapsulates the functionality of a market client that can
+// connect to a market server, send orders, and subscribe to order book updates. 
 class MarketClient {
 private:
-    // OrderAgent handles the connection to the market server and provides methods
-    // to send, cancel, and modify orders.
-    // It is declared under the MarketClient class to manipulate the client's data. 
+    // OrderAgent handles the connection to the market server and provides
+    // methods to send, cancel, and modify orders.
+    // It is declared under the MarketClient class to manipulate the client's
+    // data. 
     class OrderAgent {
     public:
-        OrderAgent(uint32_t id) : id_(id), sock_fd_(-1) {}
-        inline ~OrderAgent() { Disconnect(); }
+        OrderAgent(MarketClient& client) : client_(client),
+                                           is_connected_(false) {}
+        // Destructor ensures proper cleanup by disconnecting from server.
+        inline ~OrderAgent() { is_connected_ ? Disconnect() : void(); }
         
         // Connect to the market server.
         void Connect(const char* address, int port);
@@ -35,16 +40,21 @@ private:
         // Register the client ID with the server after connecting. 
         void RegisterClient();
     private:
-        uint32_t id_;
         int sock_fd_;
+        bool is_connected_;
+        MarketClient& client_;
     };
 
-    // BookListenerAgent handles the subscription to the multicast order book feed.
-    // It colects book updates and provides them to the MarketClient.
+    // BookListenerAgent handles the subscription to the multicast order book
+    // feed. It colects book updates and provides them to the MarketClient.
     class BookListenerAgent {
     public:
-        BookListenerAgent() : sock_fd_(-1) {}
-        ~BookListenerAgent() { UnsubscribeFromBook(); }
+        BookListenerAgent(MarketClient& client) : client_(client),
+                                                  is_subscribed_(false) {}
+        // Destructor ensures proper cleanup by unsubscribing client.                                          
+        inline ~BookListenerAgent() { is_subscribed_ 
+                                        ? UnsubscribeFromBook()
+                                        : void(); }
 
         // Subscribe to the multicast order book feed.
         void SubscribeToBook(const char* address, int port);
@@ -59,14 +69,20 @@ private:
     private:
         int sock_fd_;
         std::thread multicast_thread_;
+        bool is_subscribed_;
+        MarketClient& client_;
     };
 
 public:
-    MarketClient(uint32_t id) : order_agent_(id) {}
+    MarketClient(uint32_t id) : id_(id), 
+                                order_agent_(*this),
+                                book_listener_agent_(*this) {}
 
     // Main client loop.
     void Run();
 private:
+    uint32_t id_;
+
     OrderAgent order_agent_;
     BookListenerAgent book_listener_agent_;
 };

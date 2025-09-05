@@ -20,47 +20,43 @@ void DeserializeBook(void *buf) {
 
     memcpy(&count, read_ptr, sizeof(count));
     read_ptr += sizeof(count);
-    std::cout << "Bids (" << count << " orders):" << std::endl;
     for (uint32_t i = 0; i < count; ++i) {
         Order order;
         memcpy(&order, read_ptr, order_memsize);
         read_ptr += order_memsize;
-        std::cout << order << std::endl;
     }
     memcpy(&count, read_ptr, sizeof(count));
     read_ptr += sizeof(count);
-    std::cout << "Asks (" << count << " orders):" << std::endl;
     for (uint32_t i = 0; i < count; ++i) {
         Order order;
         memcpy(&order, read_ptr, order_memsize);
         read_ptr += order_memsize;
-        std::cout << order << std::endl;
     }
 }
 } // namespace
 
 void MarketClient::BookListenerAgent::SubscribeToBook(const char* address, int port) {
-    if (sock_fd_ >= 0) {
-        LOG_ERROR("Already subscribed to book.");
+    if (is_subscribed_) {
+        LOG_ERROR("SubscribeToBook: already subscribed");
         return;
     }
 
     ConnectToMulticastChannel(address, port);
+    
+    is_subscribed_ = true;
     multicast_thread_ = std::thread([this]() {
-        while (sock_fd_ >= 0) {
-            {
-                ListenToBook();
-            }
-            std::this_thread::sleep_for(std::chrono::seconds(1));
+        while (is_subscribed_) {
+            ListenToBook();
         }
     });
 }
 
 void MarketClient::BookListenerAgent::UnsubscribeFromBook() {
-    if (sock_fd_ < 0) {
-        LOG_ERROR("Not subscribed to book.");
+    if (!is_subscribed_) {
+        LOG_ERROR("UnsubscribeFromBook: not subscribed");
         return;
     }
+    is_subscribed_ = false;
     if (multicast_thread_.joinable()) {
         multicast_thread_.join();
     }
@@ -71,14 +67,14 @@ void MarketClient::BookListenerAgent::UnsubscribeFromBook() {
 void MarketClient::BookListenerAgent::ConnectToMulticastChannel(const char* address, int port) {
     sock_fd_ = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock_fd_ < 0) {
-        LOG_PERROR("ERROR opening UDP socket for multicast");
+        LOG_PERROR("ConnectToMulticastChannel: error opening UDP socket for multicast: ");
         exit(EXIT_FAILURE);
     }
     if (kUseLoopbackFlag) {
         int opt = 1;
         if (setsockopt(sock_fd_, SOL_SOCKET, SO_REUSEADDR, &opt,
                        sizeof(opt)) < 0) {
-            LOG_PERROR("ERROR setting SO_REUSEADDR");
+            LOG_PERROR("ConnectToMulticastChannel: error setting SO_REUSEADDR: ");
             exit(EXIT_FAILURE);
         }
     }
@@ -91,21 +87,18 @@ void MarketClient::BookListenerAgent::ConnectToMulticastChannel(const char* addr
 
     if (bind(sock_fd_, (struct sockaddr*)&multicast_addr,
         sizeof(multicast_addr)) < 0) {
-        LOG_PERROR("ERROR on binding multicast socket");
+        LOG_PERROR("ConnectToMulticastChannel: eror on binding multicast socket: ");
         exit(EXIT_FAILURE);
     }
 
     struct ip_mreq multicast_request;
     multicast_request.imr_multiaddr.s_addr = inet_addr(address);
     multicast_request.imr_interface.s_addr = htonl(INADDR_ANY);
-    LOG_DEBUG("Joining multicast group");
 
     if (setsockopt(sock_fd_, IPPROTO_IP, IP_ADD_MEMBERSHIP,
                    &multicast_request, sizeof(multicast_request)) < 0) {
-        LOG_PERROR("ERROR joining multicast group");
+        LOG_PERROR("ConnectToMulticastChannel: error joining multicast group: ");
         exit(EXIT_FAILURE);
-    } else {
-        LOG_DEBUG("Successfully joined multicast group");
     }
 }
 
@@ -115,7 +108,7 @@ void MarketClient::BookListenerAgent::ListenToBook() {
     if (len > 0) {
         DeserializeBook(book_buffer);
     } else {
-        LOG_PERROR("ERROR receiving multicast book");
+        LOG_PERROR("ListenToBook: error receiving multicast book: ");
     }
 }
 } // namespace marketclient
