@@ -6,7 +6,7 @@
 #include <ctime>
 #include <iomanip>
 
-namespace Log {
+namespace log {
 
 namespace {
     using LogLevelTag = std::unordered_map<int, std::string>;

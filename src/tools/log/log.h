@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <string>
 
-namespace Log {
+namespace log {
 
 enum class LogLevel {
     INFO,
@@ -42,11 +42,11 @@ namespace {
     __FILE__ + sizeof(PROJECT_SOURCE_DIR) - 1 : __FILE__)
 } // namespace
 
-#define LOG(level, msg, err) Log::Logger::GetInstance().Log(level, msg, RELATIVE_FILE, __LINE__, err)
-#define LOG_INFO(msg)   LOG(Log::LogLevel::INFO, msg, false)
-#define LOG_DEBUG(msg)  LOG(Log::LogLevel::DEBUG, msg, false)
-#define LOG_ERROR(msg)  LOG(Log::LogLevel::ERROR, msg, false)
-#define LOG_PERROR(msg) LOG(Log::LogLevel::ERROR, msg, true)
+#define LOG(level, msg, err) log::Logger::GetInstance().Log(level, msg, RELATIVE_FILE, __LINE__, err)
+#define LOG_INFO(msg)   LOG(log::LogLevel::INFO, msg, false)
+#define LOG_DEBUG(msg)  LOG(log::LogLevel::DEBUG, msg, false)
+#define LOG_ERROR(msg)  LOG(log::LogLevel::ERROR, msg, false)
+#define LOG_PERROR(msg) LOG(log::LogLevel::ERROR, msg, true)
 
 } // namespace Log
 

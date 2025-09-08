@@ -11,10 +11,6 @@ uint64_t MatchingEngine::AddOrder(const Order& new_order) {
 
     Order order = new_order;
     uint64_t order_id = GenerateOrderID();
-    LOG_DEBUG("Add order: " + std::to_string(order_id) +
-              " Price: " + std::to_string(order.price) +
-              " Qty: " + std::to_string(order.quantity) +
-              " Side: " + (order.side == kSideBuy ? "Buy" : "Sell"));
 
     trades_.insert({order_id, {}});
     auto& trades = trades_[order_id];

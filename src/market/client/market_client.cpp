@@ -35,7 +35,6 @@ void MarketClient::Run() {
     } else {
         std::cout << "Order modification failed." << std::endl;
     }
-
     book_listener_agent_.UnsubscribeFromBook();
     order_agent_.Disconnect();
 }

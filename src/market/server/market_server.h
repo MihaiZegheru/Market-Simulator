@@ -1,54 +1,35 @@
 #ifndef MARKERT_SERVER_H__
 #define MARKERT_SERVER_H__
 
-#include <cctype>
-#include <map>
-#include <mutex>
-#include <thread>
-
-#include <netinet/in.h>
-
 #include "market/matching_engine/matching_engine.h"
+#include "market/service/order_service.h"
+#include "market/service/data_service.h"
+
+namespace marketserver {
+namespace {
+
+constexpr int kDefaultOrderServicePort = 8080;
+constexpr int kDefaultDataServicePort = 12345;
+} // namespace
 
 class MarketServer {
 public:
-    MarketServer() {}
-    ~MarketServer();
+    inline MarketServer() : is_running_(false) {}
+    // Destructor ensures proper cleanup by stopping the server.
+    inline ~MarketServer() { is_running_ ? Stop() : void(); }
 
-    void Start(int tcp_port, int multicast_port);
+    // Start the market server, including order and data services.
+    void Start();
+    // Stop the market server gracefully.
     void Stop();
-
 private:
-    void InitializeTCPSockets(int port);
-    void HandleNewTCPConnection();
-    void HandleTCPMessage(int client_fd);
-
-    void InitializeMulticastUDPSocket(int port);
-
-    // Accepts and registers new clients.
-    void AcceptAndRegisterClient(uint32_t client_id, int client_fd);
-
-    // Handle order operations based on the first byte of the message.
-    // 0 - Add Order
-    // 1 - Cancel Order
-    // 2 - Modify Order
-    void HandleOrderOperation(int client_fd, void *buf);
-
-    // Multicast the current order book to all clients.
-    void MulticastOrderBook();
-
-private:
-    int listenfd_;
-    int epollfd_;
-    bool running_;
-    MatchingEngine matching_engine_;
+    OrderService order_service_{8080, matching_engine_};
+    DataService data_service_{12345, matching_engine_};
     
-    int multicast_fd_;
-    struct sockaddr_in multicast_addr_;
-    std::thread multicast_thread_; 
+    MatchingEngine matching_engine_;
 
-    // Map of client IDs to their socket fds.
-    std::map<uint32_t, int> clients_;
+    bool is_running_;
 };
+} // namespace marketserver
 
 #endif // MARKERT_SERVER_H__
